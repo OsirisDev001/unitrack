@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  prettyName, gradeNumber, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
+  prettyName, gradeNumber, gradeStatus, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
   normalizeLibrary, normalizeHostel, normalizeProfile, shortFio, initials, gradebookHtml, normalizeGroups, normalizeCourses, currentSemesterNumber, courseUrl,
 } from "../src/study.js";
 
@@ -11,7 +11,7 @@ test("имена преподавателей и оценки", () => {
   assert.equal(gradeNumber("зачтено"), null);
 });
 
-test("успеваемость: семестры и средний балл", () => {
+test("работа за семестр: семестры и средний балл", () => {
   const items = normalizeProgress([
     { DOCEN: "19.06.2026", NPOCEN: "Экзамен", NDISC: "Английский", OCENS: "10(десять)", FIO_TN: "БОДРЕНКОВА А.С." },
     { DOCEN: "15.06.2026", NPOCEN: "Экзамен", NDISC: "ОАиП", OCENS: "6(шесть)", FIO_TN: "КАЛИНИНА Е.Н." },
@@ -24,6 +24,15 @@ test("успеваемость: семестры и средний балл", ()
   assert.equal(sems[1].avg, null);
 });
 
+test("зачёт, незачёт и отсутствие результата различаются", () => {
+  for (const result of ["зачтено", "Зачёт", " ЗАЧ. ", "4", "10 (десять)"]) assert.equal(gradeStatus(result), "passed", result);
+  for (const result of ["не зачтено", "НЕЗАЧЁТ", "не зачёт", "н/з", "неявка", "не допущен", "3(три)", 1]) assert.equal(gradeStatus(result), "failed", result);
+  for (const result of ["", null, "—", "ожидается", "допущен", "12.06.2026"]) assert.equal(gradeStatus(result), "pending", result);
+  const [work] = normalizeProgress([{ NDISC: "Физика", DOCEN: "02.06.2026", OCENS: " ", OCEN_STROKA: "не зачтено" }]);
+  assert.equal(work.status, "failed");
+  assert.equal(work.gradeNum, null);
+});
+
 test("аттестация по семестрам", () => {
   const a = normalizeAttestation([
     { SEMESTR: "2", NAME_DISC: "Матанализ", OCEN: "3", childs: [{ NN: "1", DOCEN: "01.06.2026", OCEN: "3" }] },
@@ -31,6 +40,49 @@ test("аттестация по семестрам", () => {
   ]);
   assert.deepEqual(a.map((s) => s.semester), [2, 1]);
   assert.equal(a[0].items[0].attempts[0].date, "01.06.2026");
+});
+
+test("в итогах сессии учитывается один результат, средний считается только по числовым итогам", () => {
+  const [s] = normalizeAttestation([
+    { SEMESTR: "3", NAME_DISC: "Математика", OCEN: "8", childs: [{ NN: 1, OCEN: "3" }, { NN: 2, OCEN: "8" }] },
+    { SEMESTR: "3", NAME_DISC: "Программирование", OCEN: "4" },
+    { SEMESTR: "3", NAME_DISC: "Физкультура", OCEN: "зачтено" },
+    { SEMESTR: "3", NAME_DISC: "Физика", OCEN: "не зачтено" },
+    { SEMESTR: "3", NAME_DISC: "Английский", OCEN: null },
+    null,
+  ]);
+  assert.deepEqual([s.passed, s.failed, s.pending, s.avg], [3, 1, 1, 6]);
+  assert.equal(s.items[0].history.length, 2);
+  assert.equal(s.items[3].retake, null);
+});
+
+test("пересдача берётся из ближайшей незаполненной попытки после несдачи, по календарным дням", () => {
+  const row = { SEMESTR: 3, NAME_DISC: "Физика", OCEN: "—", childs: [
+    { NN: 4, DOCEN: "2027-01-03", OCEN: null },
+    { NN: 2, DOCEN: "29.12.2026", OCEN: "не зачтено" },
+    { NN: 3, DOCEN: "01.01.27", OCEN: "" },
+    { NN: 1, DOCEN: "25.12.2026", OCEN: "неявка" },
+  ] };
+  const item = (now) => normalizeAttestation([row], now)[0].items[0];
+  const before = item(new Date(2026, 11, 30, 23, 59));
+  assert.equal(before.result, "не зачтено");
+  assert.deepEqual(before.retake, { date: new Date(2027, 0, 1), daysLeft: 2 });
+  assert.equal(item(new Date(2027, 0, 1, 15)).retake.daysLeft, 0);
+  assert.equal(item(new Date(2027, 0, 2)).retake.daysLeft, 1);
+  assert.equal(item(new Date(2027, 0, 4)).retake, null);
+});
+
+test("пересдачу не подменяют первой попыткой, прошедшей датой или уже выставленным результатом", () => {
+  const now = new Date(2026, 5, 15);
+  const item = (OCEN, childs) => normalizeAttestation([{ NAME_DISC: "Физика", OCEN, childs }], now)[0].items[0];
+  const next = { NN: 2, DOCEN: "17.06.2026" };
+  assert.equal(item("3", [{ NN: 1, DOCEN: "17.06.2026" }, { NN: 2, DOCEN: "14.06.2026" }, { NN: 3, DOCEN: "31.06.2026" }]).retake, null);
+  assert.equal(item("3", [next]).retake.daysLeft, 2);
+  assert.equal(item("зачтено", [{ NN: 1, OCEN: "не зачтено" }, next]).retake, null);
+  assert.equal(item("", [next]).retake, null);
+  const passed = item("", [{ NN: 1, OCEN: "2" }, { NN: 2, OCEN: "6" }, { NN: 3, DOCEN: "18.06.2026" }]);
+  assert.equal(passed.status, "passed");
+  assert.equal(passed.retake, null);
 });
 
 test("рейтинг берёт год с данными", () => {

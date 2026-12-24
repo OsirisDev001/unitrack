@@ -432,9 +432,24 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: invert
 }
 .grade.g9, .grade.g10 { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .grade.g7, .grade.g8 { background: var(--accent-soft); color: var(--accent); }
-.grade.g5, .grade.g6 { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
-.grade.g1, .grade.g2, .grade.g3, .grade.g4 { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
-.grade.pass { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); font-size: 15px; }
+.grade.g4, .grade.g5, .grade.g6 { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn-text); }
+.grade.g1, .grade.g2, .grade.g3, .grade.failed { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.grade.passed { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok-text); }
+.progress-tabs { max-width: 100%; }
+.progress-tabs .seg-btn { font-size: 14px; padding: 9px 12px; }
+.session-summary { margin: -5px 0 10px; }
+.result-row { overflow-wrap: anywhere; }
+.result-row .danger { color: var(--danger); }
+.attempts summary { cursor: pointer; color: var(--accent); }
+.retake { color: var(--warn-text); font-variant-numeric: tabular-nums; }
+.retake b + small { color: inherit; }
+@media (max-width: 420px) {
+  .progress-tabs { display: flex; }
+  .progress-tabs .seg-btn { flex: auto; padding: 9px 4px; }
+  .row-item.result-row { gap: 8px; padding: 12px 10px; }
+  .result-row .grade { width: 32px; height: 34px; border-radius: 11px; }
+  .retake { max-width: 86px; white-space: normal; }
+}
 .doc-frame { width: 100%; min-height: 70vh; border: 0; border-radius: var(--radius); background: #fbf9ff; }
 .hero-num { display: grid; gap: 8px; justify-items: start; background: radial-gradient(500px 240px at 100% 0%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 70%), var(--surface); }
 .hero-num .big { font-size: 64px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }

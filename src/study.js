@@ -1,5 +1,5 @@
 // Разбор ответов раздела «Учёба» (custom-api кабинета edu.grsu.by). Без DOM — тестируется в node.
-import { parseRuDate, semesterOf } from "./logic.js";
+import { addDays, parseRuDate, semesterOf } from "./logic.js";
 
 const str = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 
@@ -17,8 +17,19 @@ export function parseShortDate(s) {
 
 /** "9(девять)" -> 9, "зачтено" -> null */
 export function gradeNumber(s) {
-  const m = str(s).match(/^(\d{1,2})/);
+  const m = str(s).match(/^(10|[1-9])(?:\s*\([^)]*\))?$/);
   return m ? Number(m[1]) : null;
+}
+
+// Неизвестный ответ кабинета показываем как есть, без галочки и без долга.
+export function gradeStatus(result) {
+  const n = gradeNumber(result);
+  if (n !== null) return n >= 4 ? "passed" : "failed";
+  const s = str(result).toLowerCase().replace(/ё/g, "е").replace(/\.$/, "").replace(/^не /, "не");
+  if (/^(зачтено|зачет|зач|сдан[ао]?|аттестован[ао]?)$/.test(s)) return "passed";
+  if (/^не(зачтено|зачет|зач|сдан[ао]?|сдал[а]?|аттестован[ао]?|удовлетворительно)$/.test(s)) return "failed";
+  if (/^(неявка|неявился|неявилась|недопущен[ао]?|недопуск|н\/[зя])$/.test(s)) return "failed";
+  return "pending";
 }
 
 export function average(nums) {
@@ -26,20 +37,22 @@ export function average(nums) {
   return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null;
 }
 
-// ---------- успеваемость (сессии) ----------
+// ---------- работа за семестр ----------
 
 export function normalizeProgress(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
+    .filter(Boolean)
     .map((r) => {
       const date = parseRuDate(r.DOCEN);
-      const grade = str(r.OCENS || r.OCEN_STROKA);
+      const grade = str(r.OCENS) || str(r.OCEN_STROKA);
       return {
         date,
         kind: str(r.NPOCEN),
         subject: str(r.NDISC),
         grade,
         gradeNum: gradeNumber(grade),
+        status: gradeStatus(grade),
         teacher: prettyName(r.FIO_TN),
         semester: semesterOf(date),
       };
@@ -48,7 +61,7 @@ export function normalizeProgress(raw) {
     .sort((a, b) => b.date - a.date);
 }
 
-/** Сессии по семестрам, новые сверху, со средним баллом. */
+/** Работа по семестрам, новые сверху, со средним баллом. */
 export function progressBySemester(items) {
   const map = new Map();
   for (const it of items) {
@@ -60,21 +73,56 @@ export function progressBySemester(items) {
     .map((g) => ({ ...g, avg: average(g.items.map((i) => i.gradeNum)) }));
 }
 
-// ---------- промежуточная аттестация ----------
+// ---------- сессия (аттестация) ----------
 
-export function normalizeAttestation(raw) {
+function attemptDate(value) {
+  const ru = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/);
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!ru && !iso) return null;
+  const [d, m, y] = (ru ? ru.slice(1) : iso.slice(1).reverse()).map(Number);
+  const date = new Date(y < 100 ? 2000 + y : y, m - 1, d);
+  return date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+}
+
+const resultText = (value) => str(value).replace(/^[-–—]$/, "");
+
+export function normalizeAttestation(raw, now = new Date()) {
   if (!Array.isArray(raw)) return [];
+  const today = addDays(now, 0);
   const map = new Map();
   for (const r of raw) {
+    const subject = str(r?.NAME_DISC);
+    if (!subject) continue;
     const sem = Number(r.SEMESTR) || 0;
+    const attempts = (Array.isArray(r.childs) ? r.childs : [])
+      .filter(Boolean)
+      .map((c, i) => ({ n: Number(c.NN) || i + 1, date: str(c.DOCEN), result: resultText(c.OCEN) }))
+      .sort((a, b) => a.n - b.n);
+    // Итог ведомости главнее отдельных попыток. Пустая следующая попытка не стирает результат.
+    const history = attempts.filter((a) => a.result);
+    const last = history.at(-1);
+    const result = resultText(r.OCEN) || last?.result || "";
+    const status = gradeStatus(result);
+    let retake = null;
+    if (status === "failed") {
+      for (const a of attempts) {
+        if (a.result || a.n <= (last?.n ?? 1)) continue;
+        const date = attemptDate(a.date);
+        if (!date || date < today || (retake && date >= retake.date)) continue;
+        retake = { date, daysLeft: Math.round((date - today) / 864e5) };
+      }
+    }
     if (!map.has(sem)) map.set(sem, { semester: sem, items: [] });
     map.get(sem).items.push({
-      subject: str(r.NAME_DISC),
-      result: str(r.OCEN),
-      attempts: (Array.isArray(r.childs) ? r.childs : []).map((c) => ({ n: Number(c.NN) || 1, date: str(c.DOCEN), result: str(c.OCEN) })),
+      subject, kind: str(r.NPOCEN), result, gradeNum: gradeNumber(result), status, attempts, history, retake,
     });
   }
-  return [...map.values()].sort((a, b) => b.semester - a.semester);
+  return [...map.values()].sort((a, b) => b.semester - a.semester).map((s) => {
+    const passed = s.items.filter((i) => i.status === "passed").length;
+    const failed = s.items.filter((i) => i.status === "failed").length;
+    const avg = average(s.items.map((i) => i.gradeNum));
+    return { ...s, passed, failed, pending: s.items.length - passed - failed, avg };
+  });
 }
 
 // ---------- рейтинг ----------

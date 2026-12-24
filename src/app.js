@@ -90,6 +90,7 @@ const state = {
   editingId: null,
   study: {},
   detail: null,
+  progressPane: "session",
 };
 
 // Разделы «Учёбы» — методы API кабинета (только чтение).
@@ -1716,20 +1717,25 @@ const pluralBooks = (n) => { const a = n % 100, b = n % 10; return `${n} ${a > 1
 /** Раздел «Учёба»: крупно — успеваемость; рядом — рейтинг и библиотека; курсы строкой; редкое — списком. */
 function studyHTML(now = new Date()) {
   const parts = [];
-  const prog = normalizeProgress(study("getProgress"));
-  const sems = progressBySemester(prog);
-  if (sems.length) {
-    const last = sems[0];
-    const chrono = sems.filter((g) => g.avg).slice(0, 8).reverse();
-    const lo = 4, hi = 10;
-    const bars = chrono.map((g, i) => {
-      const h = Math.max(8, Math.round(((g.avg - lo) / (hi - lo)) * 100));
-      return `<div class="sx-bar ${i === chrono.length - 1 ? "now" : ""}"><i style="height:${h}%"></i><span>${g.avg.toFixed(1)}</span></div>`;
+  const sessions = normalizeAttestation(study("getAttestation"), now);
+  const last = sessions[0];
+  if (last) {
+    const chrono = sessions.filter((g) => g.avg !== null).slice(0, 8).reverse();
+    const bars = chrono.map((g) => {
+      const h = Math.max(8, Math.round(((g.avg - 4) / 6) * 100));
+      return `<span class="sx-bar ${g === last ? "now" : ""}"><i style="height:${h}%"></i><span>${g.avg.toFixed(1)}</span></span>`;
     }).join("");
     parts.push(`<button class="sx-card sx-hero" data-go-detail="progress">
+      <span class="sx-k"><span class="ico ico-cap"></span>Успеваемость · Сессия</span>
+      <span class="sx-big"><b>${last.passed} из ${last.items.length}</b><small>сдано · ${semesterLabel(last.semester)}</small></span>
+      <span class="sx-sub">${sessionSummary(last)}</span>
+      ${chrono.length > 1 ? `<span class="sx-bars" aria-label="Средний балл по сессиям">${bars}</span>` : ""}
+    </button>`);
+  } else if (normalizeProgress(study("getProgress")).length) {
+    parts.push(`<button class="sx-card sx-hero" data-go-detail="progress" data-work>
       <span class="sx-k"><span class="ico ico-cap"></span>Успеваемость</span>
-      <span class="sx-big">${last.avg ? `<b data-count="${last.avg}" data-fmt="1" data-ck="avg">0</b><small>средний балл · ${esc(last.label.split(" ")[0].toLowerCase())}</small>` : `<b>${prog.length}</b><small>оценок</small>`}</span>
-      ${chrono.length > 1 ? `<span class="sx-bars">${bars}</span>` : ""}
+      <span class="sx-row"><b>Работа за семестр</b><i class="sx-go">›</i></span>
+      <small class="sx-sub">Итогов сессии пока нет</small>
     </button>`);
   }
   const small = [];
@@ -1800,12 +1806,79 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-go-detail]");
   if (!t) return;
   state.detail = t.dataset.goDetail;
+  if (state.detail === "progress") state.progressPane = t.hasAttribute("data-work") ? "work" : "session";
   if (state.view === "detail") renderDetail();
   else go("detail");
 });
 
 function semesterLabel(n) {
-  return `${n} семестр · ${Math.ceil(n / 2)} курс`;
+  return n ? `${n}-й семестр · ${Math.ceil(n / 2)}-й курс` : "Семестр не указан";
+}
+
+function sessionSummary(s) {
+  return [
+    s.failed && `<span class="danger">Не сдано ${s.failed}</span>`,
+    s.pending && `Без итога ${s.pending}`,
+    s.avg !== null && `Средний балл ${s.avg.toFixed(2)}`,
+  ].filter(Boolean).join(" · ") || "Всё сдано";
+}
+
+function gradeHTML(status, num) {
+  const cls = num !== null ? `g${num}` : status;
+  const symbol = num ?? (status === "passed" ? "✓" : status === "failed" ? "×" : "—");
+  return `<div class="grade ${cls}">${symbol}</div>`;
+}
+
+const examWhen = (n) => (n === 0 ? "сегодня" : n === 1 ? "завтра" : `через ${n} ${n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней"}`);
+
+function retakeHTML(retake) {
+  return `<div class="row-end retake"><small>Пересдача</small>${retake
+    ? `<b>${fmtDay(retake.date, { day: "numeric", month: "short" })}</b><small>${examWhen(retake.daysLeft)}</small>`
+    : '<small>Дата неизвестна</small>'}</div>`;
+}
+
+function attestationRow(i) {
+  const { gradeNum, history } = i;
+  const label = gradeNum === null ? i.result || "Нет результата" : i.status === "failed" ? "Не сдано" : "Сдано";
+  const showHistory = history.length > 1 || (history.length === 1 && history[0].result !== i.result);
+  const detail = [i.kind, label, !showHistory && history[0]?.date].filter(Boolean).join(" · ");
+  return `<div class="row-item result-row">
+    ${gradeHTML(i.status, gradeNum)}
+    <div><div class="row-title">${esc(i.subject)}</div>
+      <div class="row-sub ${i.status === "failed" ? "danger" : ""}">${esc(detail)}</div>
+      ${showHistory ? `<details class="row-sub attempts"><summary>Попытки (${history.length})</summary>
+        ${history.map((a) => `<div>${esc([a.n + "-я", a.date, a.result].filter(Boolean).join(" · "))}</div>`).join("")}</details>` : ""}
+    </div>
+    ${i.status === "failed" ? retakeHTML(i.retake) : ""}
+  </div>`;
+}
+
+function progressHTML(now) {
+  const sessions = normalizeAttestation(study("getAttestation"), now);
+  const work = progressBySemester(normalizeProgress(study("getProgress")));
+  return `<div class="seg progress-tabs" role="group" aria-label="Успеваемость">
+      <button class="seg-btn" data-seg="session">Сессия</button>
+      <button class="seg-btn" data-seg="work">Работа за семестр</button>
+    </div>
+    <div data-pane="session">
+      <p class="muted small">Итоги зачётов и экзаменов из раздела «Аттестация» ГрГУ.</p>
+      ${sessions.map((s) => `
+        <div class="sem-title"><span>${semesterLabel(s.semester)}</span><span>Сдано ${s.passed} из ${s.items.length}</span></div>
+        <div class="session-summary muted small">${sessionSummary(s)}</div>
+        <div class="list">${s.items.map(attestationRow).join("")}</div>`).join("") || '<div class="empty">Итогов сессии пока нет.</div>'}
+    </div>
+    <div data-pane="work">
+      <p class="muted small">Оценки за работу в семестре. Средний балл здесь считается отдельно от сессии.</p>
+      ${work.map((g) => `
+        <div class="sem-title"><span>${esc(g.label)}</span>${g.avg !== null ? `<span>средний <b class="accent">${g.avg.toFixed(2)}</b></span>` : ""}</div>
+        <div class="list">${g.items.map((i) => {
+          const info = [i.kind, i.gradeNum === null && (i.grade || "Нет результата"), fmtDay(i.date, { day: "numeric", month: "short" }), i.teacher];
+          return `<div class="row-item result-row">
+            ${gradeHTML(i.status, i.gradeNum)}
+            <div><div class="row-title">${esc(i.subject)}</div><div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div></div>
+          </div>`;
+        }).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
+    </div>`;
 }
 
 function renderDetail(now = new Date()) {
@@ -1830,26 +1903,9 @@ function renderDetail(now = new Date()) {
             </button>`).join("")}</div>
         </details>`).join("")).join("");
   } else if (key === "progress") {
-    const sems = progressBySemester(normalizeProgress(study("getProgress")));
-    const att = normalizeAttestation(study("getAttestation"));
-    body.html = `<div class="seg" role="tablist">
-        <button class="seg-btn active" data-seg="sessions">Сессии</button>
-        <button class="seg-btn" data-seg="attestation">Аттестация</button>
-      </div>
-      <div data-pane="sessions">${sems.map((g) => `
-        <div class="sem-title"><span>${esc(g.label)}</span>${g.avg ? `<span>средний <b class="accent">${g.avg.toFixed(2)}</b></span>` : ""}</div>
-        <div class="list">${g.items.map((i) => `
-          <div class="row-item">
-            <div class="grade ${i.gradeNum ? `g${Math.min(10, i.gradeNum)}` : "pass"}">${i.gradeNum ?? "✓"}</div>
-            <div><div class="row-title">${esc(i.subject)}</div><div class="row-sub">${esc(i.kind)} · ${i.date.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })}${i.teacher ? ` · ${esc(i.teacher)}` : ""}</div></div>
-          </div>`).join("")}</div>`).join("") || `<div class="empty">Оценок пока нет.</div>`}</div>
-      <div data-pane="attestation" class="hidden">${att.map((s) => `
-        <div class="sem-title"><span>${semesterLabel(s.semester)}</span></div>
-        <div class="list">${s.items.map((i) => `
-          <div class="row-item">
-            <div class="grade ${/^\d/.test(i.result) ? `g${Math.min(10, parseInt(i.result))}` : "pass"}">${/^\d/.test(i.result) ? esc(parseInt(i.result)) : "✓"}</div>
-            <div><div class="row-title">${esc(i.subject)}</div><div class="row-sub">${esc(i.result)}${i.attempts.length ? ` · ${i.attempts.map((a) => esc(a.date)).join(", ")}` : ""}${i.attempts.length > 1 ? ` · попыток: ${i.attempts.length}` : ""}</div></div>
-          </div>`).join("")}</div>`).join("") || `<div class="empty">Данных аттестации нет.</div>`}</div>`;
+    body.html = progressHTML(now);
+    showProgressPane();
+    body.dataset.day = isoDate(now);
   } else if (key === "rating") {
     const r = normalizeRating(study("getStatistics"));
     body.html = r ? `<div class="card hero-num rise">
@@ -1905,13 +1961,22 @@ document.addEventListener("click", (e) => {
   if (u) { openExternal(u.dataset.url); toast("Открываю в браузере…"); }
 });
 
-document.addEventListener("click", (e) => {
+function showProgressPane() {
+  const root = $("#detail-body");
+  $$("[data-seg]", root).forEach((button) => {
+    const active = button.dataset.seg === state.progressPane;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  $$("[data-pane]", root).forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== state.progressPane));
+}
+
+$("#detail-body").addEventListener("click", (e) => {
   const b = e.target.closest("[data-seg]");
   if (!b) return;
-  const root = b.closest("#detail-body");
-  $$(".seg-btn", root).forEach((x) => x.classList.toggle("active", x === b));
-  $$("[data-pane]", root).forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== b.dataset.seg));
-  animateIn($(`[data-pane="${b.dataset.seg}"]`, root));
+  state.progressPane = b.dataset.seg;
+  showProgressPane();
+  animateIn($(`[data-pane="${state.progressPane}"]`));
 });
 
 // ---------- обновления ----------
@@ -1992,10 +2057,9 @@ function renderExams(now = new Date()) {
   card.classList.toggle("hidden", !list.length);
   if (!list.length) return;
   const days = (d) => Math.round((new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  const when = (n) => (n === 0 ? "сегодня" : n === 1 ? "завтра" : `через ${n} ${n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней"}`);
   card.html = `<div class="card-head"><h2>Зачёты и экзамены</h2><span class="muted small">${list.length}</span></div>
     <div class="exam-list">${list.map(({ d, l }) => `<div class="exam-row">
-      <div class="exam-when"><b>${esc(fmtDay(d.date, { day: "numeric", month: "short" }))}</b><span>${esc(when(days(d)))}</span></div>
+      <div class="exam-when"><b>${esc(fmtDay(d.date, { day: "numeric", month: "short" }))}</b><span>${esc(examWhen(days(d)))}</span></div>
       <div class="exam-what"><b>${esc(l.title)}</b><span class="muted small">${esc(examWord(l.type))} · ${esc(l.start)}${l.room ? ` · ауд. ${esc(l.room)}` : ""}${l.teacher ? ` · ${esc(l.teacher)}` : ""}</span></div>
     </div>`).join("")}</div>`;
 }
@@ -2212,10 +2276,15 @@ async function boot() {
   refresh();
 }
 
-setInterval(() => { if (!document.hidden) { renderToday(); renderSync(); } }, 30_000);
+function refreshRetakeDay() {
+  if (state.view === "detail" && state.detail === "progress" && $("#detail-body").dataset.day !== isoDate(new Date())) renderDetail();
+}
+
+setInterval(() => { if (!document.hidden) { renderToday(); renderSync(); refreshRetakeDay(); } }, 30_000);
 setInterval(() => { if (!document.hidden && state.username) refresh(); }, 30 * 60_000);
 setInterval(() => { if (!document.hidden) runSync(true); }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshRetakeDay();
   if (!document.hidden) runSync(true);
   if (!document.hidden && state.username && (!state.lastSync || Date.now() - state.lastSync > 15 * 60_000)) refresh();
 });

@@ -162,6 +162,12 @@ function demoPerformance(kdisc) {
   return rows;
 }
 
+function demoDate(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toLocaleDateString("ru-RU");
+}
+
 const DEMO_STUDY = {
   getCoursesData: {
     "1": { "1": [{ course_id: "31001", course_name_ru: "Математический анализ" }, { course_id: "31002", course_name_ru: "Основы программирования" }], "2": [{ course_id: "31003", course_name_ru: "Дискретная математика" }] },
@@ -170,13 +176,23 @@ const DEMO_STUDY = {
   },
   getChoosenCourses: { student: { FIO_R: "Иванов Иван Иванович", N_ZACH: "2024-0001 ", KURS: "3", N_GRYP: MY_GROUP, NAME_SPEC: "Программная инженерия", N_VOB: "дневная", N_OTDEL: " математики и информатики" } },
   getProgress: [
-    { DOCEN: "20.06.2026", NPOCEN: "Экзамен", NDISC: "Операционные системы", OCENS: "8(восемь)", FIO_TN: "ПЕТРОВ Ю.Г." },
-    { DOCEN: "15.06.2026", NPOCEN: "Экзамен", NDISC: "Английский язык", OCENS: "9(девять)", FIO_TN: "СИДОРОВА А.С." },
-    { DOCEN: "10.06.2026", NPOCEN: "Зачет", NDISC: "Физическая культура", OCENS: "зачтено", FIO_TN: "ПОПОВ Н.И." },
-    { DOCEN: "20.01.2026", NPOCEN: "Экзамен", NDISC: "Алгоритмы и структуры данных", OCENS: "7(семь)", FIO_TN: "КУЗНЕЦОВ А.С." },
-    { DOCEN: "15.01.2026", NPOCEN: "Экзамен", NDISC: "Математический анализ", OCENS: "6(шесть)", FIO_TN: "СОКОЛОВА Е.А." },
+    { DOCEN: demoDate(-12), NPOCEN: "Контрольная работа", NDISC: "Высшая математика", OCENS: "7", FIO_TN: "СОКОЛОВА Е.А." },
+    { DOCEN: demoDate(-18), NPOCEN: "Лабораторная работа", NDISC: "Базы данных", OCENS: "9", FIO_TN: "ЛЕБЕДЕВ К.А." },
+    { DOCEN: "20.06.2026", NPOCEN: "Лабораторная работа", NDISC: "Операционные системы", OCENS: "8(восемь)", FIO_TN: "ПЕТРОВ Ю.Г." },
+    { DOCEN: "15.06.2026", NPOCEN: "Устный опрос", NDISC: "Английский язык", OCENS: "9(девять)", FIO_TN: "СИДОРОВА А.С." },
+    { DOCEN: "10.06.2026", NPOCEN: "Практическое занятие", NDISC: "Физическая культура", OCENS: "зачтено", FIO_TN: "ПОПОВ Н.И." },
+    { DOCEN: "20.01.2026", NPOCEN: "Курсовая работа", NDISC: "Алгоритмы и структуры данных", OCENS: "7(семь)", FIO_TN: "КУЗНЕЦОВ А.С." },
+    { DOCEN: "15.01.2026", NPOCEN: "Контрольная работа", NDISC: "Математический анализ", OCENS: "6(шесть)", FIO_TN: "СОКОЛОВА Е.А." },
   ],
   getAttestation: [
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Высшая математика", NPOCEN: "Зачёт", OCEN: "не зачтено", childs: [
+      { NN: "1", DOCEN: demoDate(-2), OCEN: "не зачтено" }, { NN: "2", DOCEN: demoDate(3), OCEN: "" },
+    ] },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Базы данных", NPOCEN: "Экзамен", OCEN: "8", childs: [
+      { NN: "1", DOCEN: demoDate(-8), OCEN: "3" }, { NN: "2", DOCEN: demoDate(-1), OCEN: "8" },
+    ] },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Физическая культура", NPOCEN: "Зачёт", OCEN: "зачтено", childs: [{ NN: "1", DOCEN: demoDate(-4), OCEN: "зачтено" }] },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Маркетинг", NPOCEN: "Экзамен", OCEN: "", childs: [] },
     { SEMESTR: "4", NAME_DISC: "Операционные системы", OCEN: "4", childs: [{ NN: "1", DOCEN: "01.06.2026", OCEN: "4" }] },
     { SEMESTR: "4", NAME_DISC: "Английский язык", OCEN: "зачтено", childs: [{ NN: "1", DOCEN: "27.05.2026", OCEN: "зачтено" }] },
   ],
