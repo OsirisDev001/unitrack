@@ -146,12 +146,14 @@ pub fn is_local_network(ip: std::net::IpAddr) -> bool {
 }
 
 /// Сравнение кода без утечки по времени ответа.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn same_secret(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 /// Защита от подбора кода: после 5 ошибок подряд сервер минуту никого не пускает.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 struct Lockout {
     fails: u32,
     until: Option<std::time::Instant>,
@@ -202,7 +204,11 @@ pub fn discover(discovery_port: u16) -> Option<String> {
         }
         if let Ok((n, from)) = sock.recv_from(&mut buf) {
             if let Some(port) = std::str::from_utf8(&buf[..n]).ok().and_then(|r| r.strip_prefix(REPLY_PREFIX)) {
-                return Some(format!("{}:{}", from.ip(), port.trim()));
+                if is_local_network(from.ip()) {
+                    if let Ok(port) = port.trim().parse::<u16>() {
+                        return Some(format!("{}:{}", from.ip(), port));
+                    }
+                }
             }
         }
     }
@@ -302,12 +308,20 @@ pub async fn sync_with_port(dir: &Path, address: &str, pin: &str, port: u16) -> 
     if addr.is_empty() {
         return Err("Укажи адрес ноутбука".into());
     }
-    let url = if addr.contains(':') { format!("http://{addr}/sync") } else { format!("http://{addr}:{port}/sync") };
+    let peer = addr.parse::<std::net::SocketAddr>()
+        .or_else(|_| addr.parse::<std::net::IpAddr>().map(|ip| std::net::SocketAddr::new(ip, port)))
+        .map_err(|_| "Неверный адрес ноутбука")?;
+    if !is_local_network(peer.ip()) || peer.port() != port {
+        return Err("Синхронизация доступна только в локальной сети".into());
+    }
+    let url = format!("http://{peer}/sync");
     let local: BTreeMap<String, Vec<Value>> = {
         let _g = TASKS_LOCK.lock().unwrap();
         COLLECTIONS.iter().map(|n| (n.to_string(), read_coll(dir, n))).collect()
     };
     let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(4))
         .timeout(Duration::from_secs(10))
         .build()
@@ -432,7 +446,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         for _ in 0..5 {
-            assert!(rt.block_on(sync_with_port(&dir, "127.0.0.1", "000000", 47397)).unwrap_err().contains("код"));
+            assert!(rt.block_on(sync_with_port(&dir, "127.0.0.1", "invalid", 47397)).unwrap_err().contains("код"));
         }
         let e = rt.block_on(sync_with_port(&dir, "127.0.0.1", &code, 47397)).unwrap_err();
         assert!(e.contains("минуту"), "{e}");

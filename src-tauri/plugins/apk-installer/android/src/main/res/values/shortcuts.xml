@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_schedule">Расписание</string>
+    <string name="shortcut_task">Новая задача</string>
+    <string name="shortcut_room">Аудитория</string>
+</resources>

@@ -220,7 +220,6 @@ const DEMO_STUDY = {
     { N_PRIKAZ: "1024-с", NTYPE: "Зачислить", D_PRIKAZ: "01.08.2024", SODER: "Зачислить на 1 курс дневной формы получения образования." },
   ],
   getGroups: [{ GROUPINFO: { N_GRYP: MY_GROUP, T_GRYP: "учебная группа" }, LIST: ["Алексеев А.", "Белова Б.", "Иванов Иван Иванович", "Григорьев Г.", "Дмитриева Д.", "Егоров Е."].map((FIO, i) => ({ FIO, N_ZACH: String(i) })) }],
-  getGradeBookMarkup: { error: 0, data: { title: "<h2 style='text-align:center'>Зачётная книжка</h2><p style='text-align:center'>Иванов Иван Иванович · 2024-0001</p><table border=1 cellpadding=6 style='border-collapse:collapse;width:100%'><tr><td>Математический анализ</td><td>6 (шесть)</td><td>15.01.2026</td></tr><tr><td>Английский язык</td><td>9 (девять)</td><td>15.06.2026</td></tr></table>" } },
 };
 
 export function demoBackend() {

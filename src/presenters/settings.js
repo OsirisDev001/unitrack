@@ -62,19 +62,22 @@ export function settingsPresenter({ view, api, phone, device, store, settings, t
     view.transition(applyTheme);
   }
 
+  let switching = false;
   async function icon(id) {
-    const prev = settings.icon || "lilac";
-    if (id === prev) return;
+    const prev = settings.icon || "orbit";
+    if (switching || id === prev) return;
+    switching = true;
     settings.icon = id;
     view.icons(settings);
     try {
       await api.setAppIcon?.(id);
       await saveSettings();
     } catch (error) {
+      await api.setAppIcon?.(prev).catch(() => {});
       settings.icon = prev;
       view.icons(settings);
       toast(String(error));
-    }
+    } finally { switching = false; }
   }
 
   function init() {
@@ -82,15 +85,14 @@ export function settingsPresenter({ view, api, phone, device, store, settings, t
     if (resetCards) settings.cards = "soft";
     const resetIcon = settings.icon && !view.APP_ICONS.some(([id]) => id === settings.icon);
     if (resetIcon) {
-      settings.icon = "lilac";
-      if (phone.available) api.setAppIcon?.("lilac").catch(() => {});
+      settings.icon = "orbit";
     }
     if (resetCards || resetIcon) saveSettings();
     applyTheme();
     view.icons(settings);
     renderReminders();
     syncReminders();
-    if (settings.icon && settings.icon !== "lilac" && !phone.available) api.setAppIcon?.(settings.icon).catch(() => {});
+    if (settings.icon && settings.icon !== "orbit" && !phone.available) api.setAppIcon?.(settings.icon).catch(() => {});
   }
 
   view.bind({

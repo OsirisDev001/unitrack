@@ -103,7 +103,7 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
   const extra = `<span class="muted small">${s.semester.pendingHours ? `${pluralHours(s.semester.pendingHours)} ещё нет на портале. ` : ""}По заявлению: ${pluralHours(s.semester.excused)}</span>`;
   // Оба лимита: две аккуратные строки «кольцо + подпись» вместо двух колец и повтора тех же цифр текстом.
   if (s.month.limit && s.limit) {
-    const row = (used, limit, title, key) => `<div class="meter-row">
+    const row = (used, limit, title) => `<div class="meter-row">
       <div class="ring lvl-${ringLevel(used / limit)}" style="--p:${Math.min(100, Math.round((used / limit) * 100))}"></div>
       <div><span class="muted small">${title}</span><b>${used} из ${limit} ч</b></div></div>`;
     const g = s.main;
@@ -111,8 +111,8 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
       <div class="card-head"><h2>Посещаемость</h2><button class="link" data-go="skips">Подробнее →</button></div>
       <strong class="meter-title">Без уважительной причины</strong>
       <div class="meter-rows">
-        ${row(s.month.unexcused, s.month.limit, `За ${esc(now.toLocaleString("ru-RU", { month: "long" }))}`, `rm-${s.month.limit}`)}
-        ${row(s.semester.unexcused, s.limit, "За семестр", `rs-${s.limit}`)}
+        ${row(s.month.unexcused, s.month.limit, `За ${esc(now.toLocaleString("ru-RU", { month: "long" }))}`)}
+        ${row(s.semester.unexcused, s.limit, "За семестр")}
       </div>
       ${g && s.level === "over" ? `<span class="danger small">Больше лимита ${g.kind === "month" ? "за месяц" : "за семестр"} на ${pluralHours(g.used - g.limit)}</span>`
         : g && s.level === "near" ? `<span class="warn small">Близко к лимиту ${g.kind === "month" ? "за месяц" : "за семестр"}</span>` : ""}
@@ -123,7 +123,7 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
       <div class="meter-text">
         <strong>Без уважительной причины</strong>
         ${attendanceLines(s)}
-        <span class="muted small">${s.semester.pendingHours ? `${pluralHours(s.semester.pendingHours)} ещё нет на портале. ` : ""}По заявлению: ${pluralHours(s.semester.excused)}</span>
+        ${extra}
       </div>
     </div>`;
 

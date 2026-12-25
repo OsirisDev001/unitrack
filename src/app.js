@@ -94,7 +94,7 @@ const weeks = weeksPresenter({
   state, api, calendar, journals, tasks, schedule, renderToday, refreshRetakes: study.refreshRetakes,
 });
 const navigation = navigationPresenter({
-  state, view: { ...shell, transition }, rooms, feed, schedule, search, study, journal: schedule.journal,
+  state, view: { ...shell, transition }, rooms, feed, schedule, search, study, tasks, journal: schedule.journal,
 });
 
 function renderAll() {
@@ -133,6 +133,10 @@ async function boot() {
   updater.init();
   shell.bind({ go, show: navigation.show, refresh, reconnect: updates.reconnect, resume: lifecycle.resume });
   await session.restore();
+  if (phone.available) {
+    shell.bindAndroid(navigation.shortcut);
+    await phone.send("ready").catch(() => {});
+  }
   lifecycle.start();
 }
 

@@ -279,16 +279,6 @@ export function shortFio(fio) {
   return [last, first ? `${first[0]}.` : "", mid ? `${mid[0]}.` : ""].filter(Boolean).join(" ");
 }
 
-// ---------- зачётка ----------
-
-/** Сайт отдаёт зачётку готовым HTML: собираем все HTML-куски из data в один документ. */
-export function gradebookHtml(raw) {
-  const d = raw?.data;
-  if (!d) return "";
-  const parts = typeof d === "string" ? [d] : Object.values(d).filter((v) => typeof v === "string");
-  return parts.join("\n");
-}
-
 // ---------- курсы образовательной платформы ----------
 
 /** Ответ getCoursesData: { "<курс>": { "<семестр>": [ {course_id, course_name_ru, ...} ] } } */

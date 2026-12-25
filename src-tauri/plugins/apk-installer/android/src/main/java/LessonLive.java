@@ -15,6 +15,7 @@ public final class LessonLive extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent intent) {
         refresh(c);
+        if (intent.getAction() != null) LessonWidget.refresh(c);
     }
 
     static void openSettings(Context c) {
@@ -91,8 +92,10 @@ public final class LessonLive extends BroadcastReceiver {
         } else {
             b = new Notification.Builder(c).setPriority(Notification.PRIORITY_LOW);
         }
-        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-        if (open != null) b.setContentIntent(PendingIntent.getActivity(c, ID, open,
+        Intent open = new Intent("by.tomashevich.unitrack.schedule")
+            .setClassName(c, "by.tomashevich.unitrack.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        b.setContentIntent(PendingIntent.getActivity(c, ID, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         String place = lesson.optString("place");
         String detail = lesson.optString("time") + (place.isEmpty() ? "" : " · " + place);

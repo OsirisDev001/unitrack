@@ -37,5 +37,5 @@ export function notificationsPresenter({ view, store, account, visible }) {
   }
 
   view.onFilter((source) => { filter = source; render(); });
-  return { load, clear, render };
+  return { load, clear, render, showAll() { filter = "all"; render(); } };
 }

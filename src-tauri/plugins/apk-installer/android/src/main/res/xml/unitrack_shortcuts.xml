@@ -1,0 +1,17 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="schedule" android:shortcutShortLabel="@string/shortcut_schedule"
+        android:icon="@drawable/shortcut_schedule">
+        <intent android:action="by.tomashevich.unitrack.schedule" android:targetPackage="by.tomashevich.unitrack"
+            android:targetClass="by.tomashevich.unitrack.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="task" android:shortcutShortLabel="@string/shortcut_task"
+        android:icon="@drawable/shortcut_task">
+        <intent android:action="by.tomashevich.unitrack.task" android:targetPackage="by.tomashevich.unitrack"
+            android:targetClass="by.tomashevich.unitrack.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="room" android:shortcutShortLabel="@string/shortcut_room"
+        android:icon="@drawable/shortcut_room">
+        <intent android:action="by.tomashevich.unitrack.room" android:targetPackage="by.tomashevich.unitrack"
+            android:targetClass="by.tomashevich.unitrack.MainActivity" />
+    </shortcut>
+</shortcuts>

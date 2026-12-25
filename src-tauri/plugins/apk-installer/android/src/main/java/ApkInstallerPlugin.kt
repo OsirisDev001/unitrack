@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.webkit.WebView
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
@@ -32,9 +33,7 @@ class IconArgs {
     lateinit var name: String
 }
 
-private val ICONS = listOf("lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee", "orbit", "ribbon", "track")
-// Иконки из 0.3.0, которых больше нет: их ярлыки остались в манифесте, чтобы выключить их при смене.
-private val OLD_ICONS = listOf("gradient", "ocean", "calendar", "notebook", "pixel", "mono")
+private val ICONS = listOf("orbit", "ribbon", "track")
 
 @InvokeArg
 class PhoneArgs {
@@ -45,11 +44,50 @@ class PhoneArgs {
 
 @TauriPlugin
 class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
+    private var browser: WebView? = null
+    private var pending = destination(activity.intent)
+    private var ready = false
+
+    private fun destination(intent: Intent?): String? {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return when (intent.action) {
+            "by.tomashevich.unitrack.schedule" -> "schedule"
+            "by.tomashevich.unitrack.task" -> "task"
+            "by.tomashevich.unitrack.room" -> "room"
+            "by.tomashevich.unitrack.grades" -> "grades"
+            else -> null
+        }
+    }
+
+    override fun load(webView: WebView) {
+        browser = webView
+        deliver()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        pending = destination(intent) ?: return
+        deliver()
+    }
+
+    // В WebView попадают только четыре фиксированных значения из destination().
+    private fun deliver() {
+        val route = pending ?: return
+        val view = browser ?: return
+        if (!ready) return
+        pending = null
+        view.post { view.evaluateJavascript("window.dispatchEvent(new CustomEvent('unitrack-open',{detail:'$route'}))", null) }
+    }
+
     @Command
     fun phone(invoke: Invoke) {
         try {
             val args = invoke.parseArgs(PhoneArgs::class.java)
-            Phone.apply(activity, args.action, args.data, args.dir)
+            if (args.action == "ready") {
+                activity.runOnUiThread {
+                    ready = true
+                    deliver()
+                }
+            } else Phone.apply(activity, args.action, args.data, args.dir)
             invoke.resolve()
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: "Не удалось обновить настройки Android")
@@ -129,7 +167,7 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
             val alias = { n: String -> ComponentName(activity.packageName, "by.tomashevich.unitrack.Icon" + n.replaceFirstChar { it.uppercase() }) }
             // Сначала включаем новую, потом выключаем остальные — чтобы ярлык не пропадал совсем.
             pm.setComponentEnabledSetting(alias(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-            for (n in ICONS + OLD_ICONS) if (n != name) {
+            for (n in ICONS) if (n != name) {
                 pm.setComponentEnabledSetting(alias(n), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
             }
             invoke.resolve()

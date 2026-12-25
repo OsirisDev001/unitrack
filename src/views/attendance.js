@@ -16,12 +16,10 @@ export function ringHTML(a) {
 
 /** Строки под кольцом: что есть, без советов. Цвет — только когда подошли к лимиту или прошли его. */
 export function attendanceLines(a) {
-  const m = a.month, s = a.semester;
-  const of = (limit) => (limit ? ` из ${limit}` : "");
-  // Только те лимиты, что включены. Без лимитов — просто часы за семестр.
   const lines = [];
-  if (m.limit) lines.push(`<span>В ${a.monthName}: ${pluralHours(m.unexcused)}${of(m.limit)}</span>`);
-  if (a.limit || !m.limit) lines.push(`<span>За семестр: ${pluralHours(s.unexcused)}${of(a.limit)}</span>`);
+  if (!a.month.limit || !a.limit) {
+    lines.push(a.month.limit ? `<span>В ${esc(a.monthName)}</span>` : "<span>За семестр</span>");
+  }
   const g = a.main;
   if (g && a.level === "over") lines.push(`<span class="danger">Больше лимита ${g.kind === "month" ? "за месяц" : "за семестр"} на ${pluralHours(g.used - g.limit)}</span>`);
   else if (g && a.level === "near") lines.push(`<span class="warn">Близко к лимиту ${g.kind === "month" ? "за месяц" : "за семестр"}</span>`);
@@ -53,7 +51,7 @@ export function show({ s, sem, groups, settings, username }) {
       <div class="stats">
         ${s.month.limit ? `<div class="stat"><b>${s.month.unexcused}</b><span>ч в ${esc(s.monthName)}</span></div>` : `<div class="stat"><b>${s.semester.unexcused}</b><span>ч за семестр</span></div>`}
         <div class="stat"><b>${s.semester.excused}</b><span>ч по заявлению</span></div>
-        <div class="stat"><b>${s.semester.worked}</b><span>ч отработано</span></div>
+        ${s.semester.worked ? `<div class="stat"><b>${s.semester.worked}</b><span>ч отработано</span></div>` : ""}
       </div>
     </div>`;
 

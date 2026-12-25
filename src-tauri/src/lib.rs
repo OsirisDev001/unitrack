@@ -32,7 +32,6 @@ const ALLOWED_METHODS: &[&str] = &[
     // раздел «Учёба» — всё только чтение
     "getProgress",
     "getAttestation",
-    "getGradeBookMarkup",
     "getStatistics",
     "getLibrary",
     "getHostel",
@@ -370,6 +369,7 @@ async fn logout(state: State<'_, SharedState>) -> Result<(), String> {
     clear_grades(&state);
     secrets::clear(&state.data_dir);
     public::forget_personal(&state.data_dir);
+    let _ = fs::remove_file(state.data_dir.join("cache_getGradeBookMarkup.json"));
     state.set_client(new_client());
     for m in ALLOWED_METHODS {
         let _ = fs::remove_file(state.data_dir.join(format!("cache_{m}.json")));
@@ -390,12 +390,12 @@ fn cached_week(state: State<'_, SharedState>, monday: String) -> Option<String> 
 }
 
 /// Иконки приложения на выбор (как в Дискорде).
-const APP_ICONS: &[&str] = &["lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee", "orbit", "ribbon", "track"];
+const APP_ICONS: &[&str] = &["orbit", "ribbon", "track"];
 
 #[tauri::command]
 async fn phone(app: tauri::AppHandle, state: State<'_, SharedState>, action: String, data: serde_json::Value) -> Result<(), String> {
     #[cfg(target_os = "android")]
-    if matches!(action.as_str(), "setup" | "widget" | "clear" | "liveSettings") {
+    if matches!(action.as_str(), "setup" | "widget" | "clear" | "liveSettings" | "ready") {
         return android::phone(&app, &action, data, &state.data_dir);
     }
     let _ = (app, state, action, data);
@@ -416,20 +416,6 @@ fn set_app_icon(app: tauri::AppHandle, name: String) -> Result<(), String> {
     #[cfg(desktop)]
     {
         let bytes: &[u8] = match name.as_str() {
-            "lilac" => include_bytes!("../icons/alt/lilac.png"),
-            "night" => include_bytes!("../icons/alt/night.png"),
-            "minimal" => include_bytes!("../icons/alt/minimal.png"),
-            "mint" => include_bytes!("../icons/alt/mint.png"),
-            "sunset" => include_bytes!("../icons/alt/sunset.png"),
-            "letter" => include_bytes!("../icons/alt/letter.png"),
-            "cap" => include_bytes!("../icons/alt/cap.png"),
-            "book" => include_bytes!("../icons/alt/book.png"),
-            "owl" => include_bytes!("../icons/alt/owl.png"),
-            "planet" => include_bytes!("../icons/alt/planet.png"),
-            "rocket" => include_bytes!("../icons/alt/rocket.png"),
-            "bulb" => include_bytes!("../icons/alt/bulb.png"),
-            "pencil" => include_bytes!("../icons/alt/pencil.png"),
-            "coffee" => include_bytes!("../icons/alt/coffee.png"),
             "orbit" => include_bytes!("../icons/alt/orbit.png"),
             "ribbon" => include_bytes!("../icons/alt/ribbon.png"),
             "track" => include_bytes!("../icons/alt/track.png"),

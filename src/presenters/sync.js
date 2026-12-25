@@ -2,20 +2,20 @@ export function syncPresenter({ api, view, store, renderAll, scheduleReminders, 
   const sync = { role: null, cfg: {}, timer: null, busy: false, editing: false, status: "" };
 
   function scheduleSync() {
-    if (sync.role !== "client" || !sync.cfg.pin) return;
+    if (sync.role !== "client" || !sync.cfg.pin || sync.cfg.auto === false) return;
     clearTimeout(sync.timer);
     sync.timer = setTimeout(() => runSync(true), 1500);
   }
 
   async function runSync(silent, pin = sync.cfg.pin) {
-    if (sync.role !== "client" || !pin || sync.busy || (silent && sync.editing)) return;
+    if (sync.role !== "client" || !pin || sync.busy || (silent && (sync.editing || sync.cfg.auto === false))) return;
     sync.busy = true;
     sync.status = silent ? "" : "Ищу ноутбук…";
     view.show(sync);
     try {
       const addr = pin === sync.cfg.pin ? sync.cfg.addr : null;
       const res = await api.syncNow(addr || null, pin);
-      const next = { pin, addr: res.address, last: Date.now() };
+      const next = { pin, auto: sync.cfg.auto !== false, addr: res.address, last: Date.now() };
       // Меняем привязку только после ответа ноутбука и успешной записи на диск.
       try {
         await api.save("sync", JSON.stringify(next));
@@ -38,6 +38,21 @@ export function syncPresenter({ api, view, store, renderAll, scheduleReminders, 
 
   view.bind({
     submit: (pin) => runSync(false, pin),
+    async auto(value) {
+      if (sync.busy) return;
+      const next = { ...sync.cfg, auto: value };
+      sync.busy = true;
+      sync.status = "";
+      try {
+        if (next.pin) await api.save("sync", JSON.stringify(next));
+        sync.cfg = next;
+      } catch {
+        sync.status = "Не удалось сохранить настройку.";
+      } finally {
+        sync.busy = false;
+        view.show(sync);
+      }
+    },
     edit(value) {
       if (sync.busy) return;
       sync.editing = value;

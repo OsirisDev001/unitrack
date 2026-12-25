@@ -77,7 +77,7 @@ public final class Phone {
     public static String request(String address, String form, String cookie) {
         HttpsURLConnection conn = null;
         try {
-            URL url = new URL(address);
+            URL url = java.net.URI.create(address).toURL();
             String host = url.getHost();
             if (!"https".equals(url.getProtocol()) || !("edu.grsu.by".equals(host)
                     || "idp.grsu.by".equals(host) || "api.grsu.by".equals(host))) return "";

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
   <title>UniTrack</title>
   <link rel="stylesheet" href="styles.css" />
@@ -219,11 +219,11 @@
           <h3 class="small muted">Стиль карточек</h3>
           <div class="chips" id="cards-grid"></div>
         </article>
-        <details class="card rise icon-picker">
-          <summary><img id="icon-current" alt="" width="42" height="42" /><span>Иконка приложения<small id="icon-name" class="muted"></small></span></summary>
+        <article class="card stack rise icon-picker">
+          <h2>Иконка приложения</h2>
           <div class="icon-grid" id="icon-grid"></div>
           <p class="muted small" id="icon-note"></p>
-        </details>
+        </article>
         <article class="card stack rise hidden" id="phone-card">
           <h2>Уведомления и сеть</h2>
           <label class="phone-option"><span>Таймер пары<small>Включается за 15 минут до начала.</small></span><input type="checkbox" role="switch" id="lesson-live" /></label>
@@ -249,6 +249,7 @@
             <label id="sync-entry">Код из настроек UniTrack на ноутбуке
               <input id="sync-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6 цифр" autocomplete="off" />
             </label>
+            <label class="phone-option" id="sync-auto-row"><span>Автосинхронизация<small>Обмен без шифрования. Только для доверенной сети Wi-Fi.</small></span><input id="sync-auto" type="checkbox" role="switch" /></label>
             <button class="btn btn-primary" type="submit" id="sync-submit">Подключить</button>
             <button class="link hidden" type="button" id="sync-cancel">Отмена</button>
           </form>

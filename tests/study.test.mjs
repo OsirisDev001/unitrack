@@ -4,7 +4,7 @@ import { normalizeSchedule } from "../src/logic.js";
 import assert from "node:assert/strict";
 import {
   prettyName, gradeNumber, gradeStatus, weightedGrade, studyResults, scheduledRetakes, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
-  normalizeLibrary, normalizeHostel, normalizeProfile, shortFio, initials, gradebookHtml, normalizeGroups, normalizeCourses, currentSemesterNumber, courseUrl,
+  normalizeLibrary, normalizeHostel, normalizeProfile, shortFio, initials, normalizeGroups, normalizeCourses, currentSemesterNumber, courseUrl,
 } from "../src/study.js";
 
 test("имена преподавателей и оценки", () => {
@@ -112,8 +112,7 @@ test("общежитие и профиль", () => {
   assert.equal(initials(p.fio), "ИИ");
 });
 
-test("зачётка и группа", () => {
-  assert.equal(gradebookHtml({ data: { title: "<p>a</p>", body: "<p>b</p>", n: 1 } }), "<p>a</p>\n<p>b</p>");
+test("участники группы отсортированы по имени", () => {
   const g = normalizeGroups([{ GROUPINFO: { N_GRYP: "СДП-ПИ-251" }, LIST: [{ FIO: "Бобров М.", N_ZACH: "2" }, { FIO: "Апалайко А.", N_ZACH: "1" }] }]);
   assert.equal(g[0].members[0].name, "Апалайко А.");
 });

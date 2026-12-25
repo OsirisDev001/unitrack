@@ -30,9 +30,11 @@ addEventListener("resize", movePill);
 /** Карточки появляются волной. */
 export function animateIn(root) {
   if (!root || reduceMotion) return;
-  root.querySelectorAll(".rise, .task, .tile, .lesson, .skip-row, .row-item").forEach((el, i) => {
-    el.style.animation = "none";
-    void el.offsetWidth;
+  const items = root.querySelectorAll(".rise, .task, .lesson, .skip-row, .row-item");
+  if (!items.length) return;
+  items.forEach((el) => { el.style.animation = "none"; });
+  void root.offsetWidth;
+  items.forEach((el, i) => {
     el.style.animation = "";
     el.style.animationDelay = `${Math.min(i, 14) * 35}ms`;
   });
@@ -84,11 +86,3 @@ export function showApp() {
 export function ready() {
   requestAnimationFrame(() => { movePill(); animateIn($(".view.active")); });
 }
-// ---------- без масштабирования ----------
-// Щипок на тачпаде и Ctrl+колёсико приходят в WebView как wheel с ctrlKey; Ctrl +/−/0 — клавишами.
-window.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-window.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) e.preventDefault();
-});
-for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

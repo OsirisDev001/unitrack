@@ -3,7 +3,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const path = "src-tauri/gen/android/app/src/main/AndroidManifest.xml";
-const xml = readFileSync(path, "utf8");
+// Кэш кабинета и данные входа должны остаться в закрытом каталоге устройства.
+const xml = readFileSync(path, "utf8").replace(/<application\b[^>]*>/, (tag) =>
+  tag.replace(/\s+android:allowBackup="[^"]*"/, "").replace("<application", '<application android:allowBackup="false"'));
+if (!xml.includes('android:allowBackup="false"')) throw new Error("Не удалось отключить резервное копирование");
 const start = xml.indexOf('android:name=".MainActivity"');
 if (start < 0) throw new Error("MainActivity не найден в манифесте");
 const end = xml.indexOf("</activity>", start);

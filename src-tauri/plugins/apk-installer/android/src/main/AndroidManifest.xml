@@ -11,6 +11,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
         <service android:name="by.tomashevich.apkinstaller.GradeJob"
@@ -31,195 +32,14 @@
         </provider>
         <!-- Иконки на выбор: включён ровно один ярлык. Сам MainActivity без LAUNCHER (см. scripts/android-icons.mjs). -->
         <activity-alias
-            android:name="by.tomashevich.unitrack.IconLilac"
+            android:name="by.tomashevich.unitrack.IconOrbit"
             android:targetActivity="by.tomashevich.unitrack.MainActivity"
             android:enabled="true"
             android:exported="true"
             android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconNight"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_night"
-            android:roundIcon="@mipmap/ic_alt_night">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconMinimal"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_minimal"
-            android:roundIcon="@mipmap/ic_alt_minimal">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconMint"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_mint"
-            android:roundIcon="@mipmap/ic_alt_mint">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconSunset"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_sunset"
-            android:roundIcon="@mipmap/ic_alt_sunset">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconLetter"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_letter"
-            android:roundIcon="@mipmap/ic_alt_letter">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconCap"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_cap"
-            android:roundIcon="@mipmap/ic_alt_cap">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconBook"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_book"
-            android:roundIcon="@mipmap/ic_alt_book">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconOwl"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_owl"
-            android:roundIcon="@mipmap/ic_alt_owl">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconPlanet"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_planet"
-            android:roundIcon="@mipmap/ic_alt_planet">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconRocket"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_rocket"
-            android:roundIcon="@mipmap/ic_alt_rocket">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconBulb"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_bulb"
-            android:roundIcon="@mipmap/ic_alt_bulb">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconPencil"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_pencil"
-            android:roundIcon="@mipmap/ic_alt_pencil">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconCoffee"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_coffee"
-            android:roundIcon="@mipmap/ic_alt_coffee">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconOrbit"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
             android:icon="@mipmap/ic_alt_orbit"
             android:roundIcon="@mipmap/ic_alt_orbit">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/unitrack_shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -233,6 +53,7 @@
             android:label="UniTrack"
             android:icon="@mipmap/ic_alt_ribbon"
             android:roundIcon="@mipmap/ic_alt_ribbon">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/unitrack_shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -246,85 +67,7 @@
             android:label="UniTrack"
             android:icon="@mipmap/ic_alt_track"
             android:roundIcon="@mipmap/ic_alt_track">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <!-- Иконки из 0.3.0: остались, чтобы у выбравших их не пропал ярлык; приложение само переключит на «Сирень». -->
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconGradient"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconOcean"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconCalendar"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconNotebook"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconPixel"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="by.tomashevich.unitrack.IconMono"
-            android:targetActivity="by.tomashevich.unitrack.MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:label="UniTrack"
-            android:icon="@mipmap/ic_alt_lilac"
-            android:roundIcon="@mipmap/ic_alt_lilac">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/unitrack_shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

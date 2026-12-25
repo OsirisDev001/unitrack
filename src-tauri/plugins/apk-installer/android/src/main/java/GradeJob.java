@@ -65,8 +65,10 @@ public final class GradeJob extends JobService {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Оценки",NotificationManager.IMPORTANCE_DEFAULT));
             b = new Notification.Builder(c, CHANNEL);
         } else b = new Notification.Builder(c);
-        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-        if (open != null) b.setContentIntent(PendingIntent.getActivity(c, JOB, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        Intent open = new Intent("by.tomashevich.unitrack.grades")
+            .setClassName(c, "by.tomashevich.unitrack.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        b.setContentIntent(PendingIntent.getActivity(c, JOB, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         Notification.InboxStyle inbox = new Notification.InboxStyle();
         String title = "", line = "";
         for (int i=0; i<events.length(); i++) {

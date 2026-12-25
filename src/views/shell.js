@@ -77,6 +77,12 @@ export function navigate(view, show) {
   show(view);
 }
 
+export function bindAndroid(open) {
+  window.addEventListener("unitrack-open", (event) => {
+    if (!$("dialog[open]")) open(event.detail);
+  });
+}
+
 export function bind({ go, show, refresh, reconnect, resume }) {
   history.replaceState({ view: "today" }, "");
   window.addEventListener("popstate", (e) => show(e.state?.view || "today"));

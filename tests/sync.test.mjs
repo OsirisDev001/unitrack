@@ -58,3 +58,17 @@ test("Ошибка нового кода и ошибка записи не за�
   assert.equal(app.state().cfg.pin, "012345");
   assert.equal(app.saved(), original);
 });
+
+test("Отключение автообмена сохраняет привязку и ручную синхронизацию", async () => {
+  const app = phone();
+  await app.sync.init();
+  await app.actions.submit("012345");
+  await app.actions.auto(false);
+  const reopened = phone(app.saved());
+  await reopened.sync.init();
+  await reopened.sync.run(true);
+  assert.equal(reopened.calls.length, 0);
+  await reopened.actions.submit();
+  assert.equal(reopened.calls[0].pin, "012345");
+  assert.equal(JSON.parse(reopened.saved()).auto, false);
+});

@@ -113,7 +113,10 @@ test("У каждой иконки есть ресурсы и регистрац
   const manifest = await read(android + "AndroidManifest.xml");
   const kotlin = (await read(android + "java/ApkInstallerPlugin.kt")).split("private val ICONS = ")[1].split("\n")[0];
   const rust = await read("src-tauri/src/lib.rs");
-  assert.ok(ids.length && ids.length === new Set(ids).size);
+  assert.deepEqual(ids, ["orbit", "ribbon", "track"]);
+  assert.equal(manifest.match(/<activity-alias/g)?.length, ids.length);
+  assert.equal(manifest.match(/android:enabled="true"/g)?.length, 1);
+  assert.equal(manifest.match(/@xml\/unitrack_shortcuts/g)?.length, ids.length);
   for (const id of ids) {
     assert.ok(kotlin.includes('"' + id + '"'), id);
     assert.ok(rust.split("const APP_ICONS:")[1].split(";")[0].includes('"' + id + '"'), id);

@@ -1,3 +1,4 @@
+import { navigationPresenter } from "../src/presenters/navigation.js";
 import { settingsPresenter } from "../src/presenters/settings.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -176,19 +177,19 @@ test("если в релизе ещё нет APK, открыть страниц�
 });
 
 test("удалённый стиль заменяется стандартным один раз, тема и иконка сохраняются", () => {
-  const settings = { cards: "neon", theme: "midnight", icon: "night" };
+  const settings = { cards: "neon", theme: "midnight", icon: "track" };
   const saved = [];
   const presenter = settingsPresenter({
     settings, phone: { available: false }, api: {}, device: { updateWidget() {} },
     store: { saveSettings() { saved.push({ ...settings }); } },
     view: {
-      CARD_STYLES: [["soft"], ["quiet"], ["dense"], ["frost"]], APP_ICONS: [["night"]],
+      CARD_STYLES: [["soft"], ["quiet"], ["dense"], ["frost"]], APP_ICONS: [["track"]],
       bind() {}, theme() {}, themes() {}, icons() {}, reminders() {},
     },
   });
   presenter.init();
   presenter.init();
-  assert.deepEqual(saved, [{ cards: "soft", theme: "midnight", icon: "night" }]);
+  assert.deepEqual(saved, [{ cards: "soft", theme: "midnight", icon: "track" }]);
   settings.cards = "frost";
   presenter.init();
   assert.equal(settings.cards, "frost");
@@ -240,4 +241,46 @@ test("запрет уведомлений для таймера не меняе�
   assert.equal(settings.lessonLive, false);
   assert.equal(options.live, false);
   assert.equal(options.notify, true);
+});
+
+test("Старые иконки заменяются Орбитой без изменения темы", () => {
+  const settings = { cards: "soft", theme: "midnight", icon: "night" };
+  let saved = 0;
+  const presenter = settingsPresenter({
+    settings, phone: { available: true }, api: {}, device: { updateWidget() {} },
+    store: { saveSettings() { saved++; } },
+    view: {
+      CARD_STYLES: [["soft"]], APP_ICONS: [["orbit"], ["ribbon"], ["track"]],
+      bind() {}, theme() {}, themes() {}, icons() {}, reminders() {},
+    },
+  });
+  presenter.init();
+  presenter.init();
+  assert.equal(saved, 1);
+  assert.deepEqual(settings, { cards: "soft", theme: "midnight", icon: "orbit" });
+});
+
+test("Ярлыки Android открывают личное расписание, новую задачу, аудитории и общую ленту", () => {
+  const state = { view: "today", search: { tab: "teacher" } };
+  const calls = [];
+  const { shortcut } = navigationPresenter({
+    state,
+    view: { navigate(next, show) { show(next); }, transition(fn) { fn(); }, show() {}, animate() {} },
+    rooms: { cancel() {} }, tasks: { create() { calls.push("task"); } },
+    search: { render() { calls.push(state.search.tab); } },
+    schedule: { openPerson(who) { calls.push(who); } },
+    feed: { showAll() { calls.push("all"); }, render() {}, load() { calls.push("loaded"); } },
+  });
+  shortcut("task");
+  assert.equal(state.view, "today");
+  state.username = "student";
+  shortcut("schedule");
+  shortcut("task");
+  assert.equal(state.view, "tasks");
+  shortcut("room");
+  assert.equal(state.view, "search");
+  shortcut("grades");
+  assert.equal(state.view, "notifications");
+  shortcut("unknown");
+  assert.deepEqual(calls, [null, "task", "room", "all", "loaded"]);
 });

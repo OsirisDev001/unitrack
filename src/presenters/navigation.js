@@ -1,4 +1,4 @@
-export function navigationPresenter({ state, view, rooms, feed, schedule, search, study, journal }) {
+export function navigationPresenter({ state, view, rooms, feed, schedule, search, study, tasks, journal }) {
   function show(next) {
     const previous = state.view;
     const apply = () => {
@@ -22,5 +22,25 @@ export function navigationPresenter({ state, view, rooms, feed, schedule, search
     if (next !== state.view) view.navigate(next, show);
   }
 
-  return { go, show };
+  function shortcut(route) {
+    if (!state.username) return;
+    if (route === "schedule") schedule.openPerson(null);
+    if (route === "grades") {
+      feed.showAll();
+      if (state.view === "notifications") feed.load();
+      else go("notifications");
+    }
+    if (route === "room") {
+      rooms.cancel();
+      state.search.tab = "room";
+      if (state.view === "search") search.render();
+      else go("search");
+    }
+    if (route === "task") {
+      go("tasks");
+      tasks.create();
+    }
+  }
+
+  return { go, show, shortcut };
 }

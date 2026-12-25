@@ -186,5 +186,5 @@ export function tasksPresenter({ state, store, calendar, view, toast, renderAll 
     },
   });
 
-  return { render: renderTasks, relinkMine, hot };
+  return { render: renderTasks, relinkMine, hot, create: () => openTask(null) };
 }

@@ -27,8 +27,6 @@ export const CARD_STYLES = [
 ];
 export const APP_ICONS = [
   ["orbit", "Орбита"], ["ribbon", "Лента"], ["track", "Трек"],
-  ["lilac", "Сирень"], ["night", "Ночь"], ["minimal", "Минимал"], ["mint", "Мята"], ["sunset", "Закат"], ["letter", "Буква U"], ["cap", "Выпускник"],
-  ["book", "Книга"], ["owl", "Сова"], ["planet", "Планета"], ["rocket", "Ракета"], ["bulb", "Идея"], ["pencil", "Карандаш"], ["coffee", "Кофе"],
 ];
 
 export function theme(settings) {
@@ -65,12 +63,10 @@ export function themes(settings) {
 }
 
 export function icons(settings) {
-  document.documentElement.style.setProperty("--brand-icon", `url("icons/${settings.icon || "lilac"}.svg")`);
-  const cur = settings.icon || "lilac";
-  $("#icon-current").src = `icons/${cur}.svg`;
-  $("#icon-name").textContent = APP_ICONS.find((i) => i[0] === cur)?.[1] || "";
+  const cur = settings.icon || "orbit";
+  document.documentElement.style.setProperty("--brand-icon", `url("icons/${cur}.svg")`);
   $("#icon-grid").html = APP_ICONS.map(([id, name]) => `<button class="icon-sw ${id === cur ? "on" : ""}" data-icon-id="${id}" aria-pressed="${id === cur}">
-    <img src="icons/${id}.svg" alt="" loading="lazy"><span>${esc(name)}</span></button>`).join("");
+    <img src="icons/${id}.svg" alt=""><span>${esc(name)}</span></button>`).join("");
   $("#icon-note").textContent = /Android/i.test(navigator.userAgent)
     ? "После смены значка может понадобиться заново добавить ярлык."
     : "В Windows меняется значок окна и панели задач.";
