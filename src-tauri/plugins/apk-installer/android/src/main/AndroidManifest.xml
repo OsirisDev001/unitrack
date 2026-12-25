@@ -4,7 +4,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <application>
+        <receiver android:name="by.tomashevich.apkinstaller.LessonLive" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <service android:name="by.tomashevich.apkinstaller.GradeJob"
             android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
         <receiver android:name="by.tomashevich.apkinstaller.LessonWidget"

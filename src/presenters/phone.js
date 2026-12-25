@@ -5,6 +5,7 @@ export function phonePresenter({ view, phone, settings, save, loggedIn, refresh,
 
   function setup() {
     return phone.send("setup", {
+      live: !!settings.lessonLive && loggedIn(),
       notify: !!settings.gradeNotify && loggedIn(),
       direct: !!settings.directNetwork,
     });
@@ -18,10 +19,14 @@ export function phonePresenter({ view, phone, settings, save, loggedIn, refresh,
     const previous = settings[key];
     view.busy(true);
     try {
-      if (key === "gradeNotify" && value) await phone.requestNotifications();
+      if (value && (key === "gradeNotify" || key === "lessonLive")) await phone.requestNotifications();
       settings[key] = value;
       await setup();
       await save();
+      if (key === "lessonLive") {
+        render();
+        if (value) updateWidget();
+      }
       if (key === "directNetwork") refresh();
     } catch (error) {
       settings[key] = previous;
@@ -47,13 +52,21 @@ export function phonePresenter({ view, phone, settings, save, loggedIn, refresh,
     }, 400);
   }
 
+  function resume() {
+    // Перепроверяем разрешения и время после возврата из настроек Android.
+    if (!settings.lessonLive || !loggedIn()) return;
+    lastWidget = null;
+    updateWidget();
+  }
+
   function clear() {
     clearTimeout(widgetTimer);
     lastWidget = null;
     settings.gradeNotify = false;
+    settings.lessonLive = false;
     return phone.send("clear");
   }
 
-  view.onChange(change);
-  return { render, clear, setup, updateWidget };
+  view.onChange(change, () => phone.send("liveSettings").catch((err) => view.error(String(err))));
+  return { render, clear, setup, updateWidget, resume };
 }

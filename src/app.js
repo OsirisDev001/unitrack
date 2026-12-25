@@ -137,7 +137,7 @@ async function boot() {
 }
 
 const lifecycle = lifecyclePresenter({
-  state, active, feed, refresh, updater, sync, renderToday,
+  state, active, feed, device, refresh, updater, sync, renderToday,
   refreshRetakes: study.refreshRetakes, refreshRooms: search.refreshRoomStatus, status: () => shell.status(state),
 });
 

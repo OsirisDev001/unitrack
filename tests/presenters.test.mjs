@@ -194,3 +194,50 @@ test("удалённый стиль заменяется стандартным 
   assert.equal(settings.cards, "frost");
   assert.equal(saved.length, 1);
 });
+
+test("таймер пары включается отдельно от оценок и отключается при выходе", async () => {
+  let toggle, configure, requests = 0, loggedIn = true;
+  const calls = [];
+  const settings = { gradeNotify: false, directNetwork: true };
+  const device = phonePresenter({
+    view: { onChange(fn, open) { toggle = fn; configure = open; }, show() {}, busy() {}, error: assert.fail },
+    phone: {
+      async requestNotifications() { requests++; },
+      async send(action, data) { calls.push([action, data]); },
+    },
+    settings, save() {}, loggedIn: () => loggedIn,
+  });
+  await toggle("lessonLive", true);
+  assert.equal(requests, 1);
+  assert.deepEqual(calls.at(-1), ["setup", { live: true, notify: false, direct: true }]);
+  await configure();
+  assert.equal(calls.at(-1)[0], "liveSettings");
+  await toggle("lessonLive", false);
+  assert.equal(requests, 1);
+  assert.equal(calls.at(-1)[1].live, false);
+  await toggle("lessonLive", true);
+  loggedIn = false;
+  await device.setup();
+  assert.equal(calls.at(-1)[1].live, false);
+  await device.clear();
+  assert.equal(settings.lessonLive, false);
+  assert.equal(calls.at(-1)[0], "clear");
+});
+
+test("запрет уведомлений для таймера не меняет настройку оценок", async () => {
+  let toggle, error, options;
+  const settings = { gradeNotify: true, lessonLive: false };
+  phonePresenter({
+    view: { onChange(fn) { toggle = fn; }, show() {}, busy() {}, error(e) { error = e; } },
+    phone: {
+      async requestNotifications() { throw new Error("нет разрешения"); },
+      async send(_, data) { options = data; },
+    },
+    settings, save: assert.fail, loggedIn: () => true,
+  });
+  await toggle("lessonLive", true);
+  assert.match(error, /нет разрешения/);
+  assert.equal(settings.lessonLive, false);
+  assert.equal(options.live, false);
+  assert.equal(options.notify, true);
+});

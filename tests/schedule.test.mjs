@@ -281,6 +281,7 @@ test("виджет показывает текущую и будущие пар�
   const items = widgetLessons(days,new Date(2026,11,23,12));
   assert.deepEqual(items.map((l)=>l.title),["Идёт"]);
   assert.equal(items[0].teacher,undefined);
+  assert.equal(items[0].room,"101");
   assert.equal(items[0].place,"ауд. 101 · Гаспадарчая, 23");
 });
 

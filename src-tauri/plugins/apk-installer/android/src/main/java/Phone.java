@@ -29,20 +29,27 @@ public final class Phone {
                 JSONObject options = new JSONObject(data);
                 boolean on = options.optBoolean("notify");
                 GradeJob.schedule(c, on);
-                p.edit().putBoolean("direct", options.optBoolean("direct"))
+                p.edit().putBoolean("live", options.optBoolean("live"))
+                    .putBoolean("direct", options.optBoolean("direct"))
                     .putBoolean("notify", on).putString("dir", dir).apply();
                 init(c);
+                LessonLive.refresh(c);
+                break;
+            case "liveSettings":
+                LessonLive.openSettings(c);
                 break;
             case "changes":
                 GradeJob.show(c, new JSONArray(data));
                 break;
             case "widget":
                 p.edit().putString("lesson", data).apply();
+                LessonLive.refresh(c);
                 LessonWidget.refresh(c);
                 break;
             case "clear":
-                p.edit().remove("lesson").remove("dir").putBoolean("notify", false).apply();
+                p.edit().putBoolean("live", false).remove("lesson").remove("dir").putBoolean("notify", false).apply();
                 GradeJob.schedule(c, false);
+                LessonLive.refresh(c);
                 LessonWidget.refresh(c);
                 break;
         }

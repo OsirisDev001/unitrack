@@ -395,7 +395,7 @@ const APP_ICONS: &[&str] = &["lilac", "night", "minimal", "mint", "sunset", "let
 #[tauri::command]
 async fn phone(app: tauri::AppHandle, state: State<'_, SharedState>, action: String, data: serde_json::Value) -> Result<(), String> {
     #[cfg(target_os = "android")]
-    if matches!(action.as_str(), "setup" | "widget" | "clear") {
+    if matches!(action.as_str(), "setup" | "widget" | "clear" | "liveSettings") {
         return android::phone(&app, &action, data, &state.data_dir);
     }
     let _ = (app, state, action, data);
