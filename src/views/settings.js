@@ -24,8 +24,7 @@ export const THEMES = [
   ["light-sand", "Песочная", "#f8f4ec", "#fffdf8", "#b5701c"],
 ];
 export const CARD_STYLES = [
-  ["soft", "Обычные"], ["frost", "Матовое стекло"], ["gradient", "Градиент"], ["pastel", "Пастель"], ["neon", "Неон"], ["tint", "Цветные"],
-  ["pixel", "Пиксель"], ["brutal", "Брутал"], ["sticker", "Стикеры"], ["paper", "Тетрадь"], ["blueprint", "Чертёж"], ["corners", "Уголки"], ["sharp", "Строгие"],
+  ["soft", "Стандартный"], ["quiet", "Спокойный"], ["dense", "Компактный"], ["frost", "Стекло"],
 ];
 export const APP_ICONS = [
   ["lilac", "Сирень"], ["night", "Ночь"], ["minimal", "Минимал"], ["mint", "Мята"], ["sunset", "Закат"], ["letter", "Буква U"], ["cap", "Выпускник"],

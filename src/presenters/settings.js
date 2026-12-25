@@ -79,12 +79,14 @@ export function settingsPresenter({ view, api, phone, device, store, settings, t
   }
 
   function init() {
-    if (settings.cards && !view.CARD_STYLES.some(([id]) => id === settings.cards)) settings.cards = "soft";
-    if (settings.icon && !view.APP_ICONS.some(([id]) => id === settings.icon)) {
+    const resetCards = settings.cards && !view.CARD_STYLES.some(([id]) => id === settings.cards);
+    if (resetCards) settings.cards = "soft";
+    const resetIcon = settings.icon && !view.APP_ICONS.some(([id]) => id === settings.icon);
+    if (resetIcon) {
       settings.icon = "lilac";
-      saveSettings();
       if (phone.available) api.setAppIcon?.("lilac").catch(() => {});
     }
+    if (resetCards || resetIcon) saveSettings();
     applyTheme();
     view.icons(settings);
     renderReminders();

@@ -1,3 +1,4 @@
+import { settingsPresenter } from "../src/presenters/settings.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { notificationsPresenter } from "../src/presenters/notifications.js";
@@ -172,4 +173,24 @@ test("если в релизе ещё нет APK, открыть страниц�
   await updater.check();
   await updater.install();
   assert.deepEqual(urls, [page]);
+});
+
+test("удалённый стиль заменяется стандартным один раз, тема и иконка сохраняются", () => {
+  const settings = { cards: "neon", theme: "midnight", icon: "night" };
+  const saved = [];
+  const presenter = settingsPresenter({
+    settings, phone: { available: false }, api: {}, device: { updateWidget() {} },
+    store: { saveSettings() { saved.push({ ...settings }); } },
+    view: {
+      CARD_STYLES: [["soft"], ["quiet"], ["dense"], ["frost"]], APP_ICONS: [["night"]],
+      bind() {}, theme() {}, themes() {}, icons() {}, reminders() {},
+    },
+  });
+  presenter.init();
+  presenter.init();
+  assert.deepEqual(saved, [{ cards: "soft", theme: "midnight", icon: "night" }]);
+  settings.cards = "frost";
+  presenter.init();
+  assert.equal(settings.cards, "frost");
+  assert.equal(saved.length, 1);
 });
