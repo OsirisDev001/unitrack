@@ -42,5 +42,11 @@ export function updatesPresenter({ api, view, openRelease, android }) {
     install,
     fallback: () => { if (!busy && release?.available) openRelease(release.page); },
   });
-  return { check, install };
+  async function init() {
+    if (!api.version) return view.version("демо");
+    try { view.version(`версия ${await api.version()}`); } catch {}
+    setTimeout(() => check(), 4000);
+  }
+
+  return { check, install, init };
 }

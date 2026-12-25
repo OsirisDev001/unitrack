@@ -33,7 +33,6 @@ export const api = tauri
     }
   : demoBackend();
 
-
 export const phone = {
   available: !!tauri && /Android/i.test(navigator.userAgent),
   send(action, data = {}) {
@@ -56,3 +55,8 @@ export const gradeStore = {
   },
   markRead: (time) => api.save("grade_read", String(time)),
 };
+
+export async function openUrl(url) {
+  if (tauri) await tauri.invoke("plugin:opener|open_url", { url });
+  else window.open(url, "_blank", "noopener");
+}

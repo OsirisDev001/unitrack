@@ -4,6 +4,7 @@ export function updatesView(openSettings, toast) {
   const banner = $("#upd-banner"), check = $("#update-check"), install = $("#update-install");
   const message = $("#update-msg"), fallback = $("#update-fallback");
   return {
+    version(text) { $("#app-version").textContent = text; },
     bind(actions) {
       check.onclick = actions.check;
       install.onclick = actions.install;

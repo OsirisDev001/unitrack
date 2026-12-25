@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { notificationsPresenter } from "../src/presenters/notifications.js";
 import { phonePresenter } from "../src/presenters/phone.js";
+import { calculatorPresenter } from "../src/presenters/calculator.js";
 import { progressPresenter } from "../src/presenters/progress.js";
 import { roomsPresenter } from "../src/presenters/rooms.js";
 
@@ -58,11 +59,14 @@ test("если Android запретил уведомления, настройк
 
 test("прогноз не меняет сессию, обновление сохраняет выбранную вкладку", () => {
   let select, calculate, selected, result, estimate;
-  const p = progressPresenter({
-    onOpen() {}, onSelect(fn) { select = fn; }, onCalculate(fn) { calculate = fn; },
-    show(data) { result = data; }, select(pane) { selected = pane; },
+  const calculator = calculatorPresenter({
+    bind(actions) { calculate = actions.calculate; },
     estimate(data) { estimate = data; },
   });
+  const p = progressPresenter({
+    onOpen() {}, onSelect(fn) { select = fn; },
+    show(data) { result = data; }, select(pane) { selected = pane; },
+  }, calculator);
   const now = new Date(2026, 11, 24);
   const study = { getProgress: [{ NDISC: "Тест", DOCEN: "22.12.2026", OCENS: "6" }] };
   p.render(study, [], now);

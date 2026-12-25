@@ -99,12 +99,6 @@ function select(pane) {
 }
 
 export function progressView(animate) {
-  const dialog = $("#calc-dialog");
-  const subject = $("#calc-subject"), work = $("#calc-work"), exam = $("#calc-exam"), goal = $("#calc-goal");
-  const known = $("#calc-known");
-  for (let n = 4; n <= 10; n++) goal.add(new Option(String(n), String(n)));
-  goal.value = "8";
-
   return {
     select,
     show(data) { $("#detail-body").html = progressHTML(data); },
@@ -120,46 +114,7 @@ export function progressView(animate) {
       $("#detail-body").addEventListener("click", (e) => {
         if (!e.target.closest("[data-calc]")) return;
         handler();
-        dialog.showModal();
       });
-    },
-    subjects(items) {
-      subject.replaceChildren(...items.map((item, index) => new Option(item.name, String(index))));
-      subject.add(new Option("Ввести вручную", "manual"));
-      subject.onchange = () => {
-        const item = items[subject.value];
-        work.value = item?.work ?? "";
-        exam.value = item?.exam ?? "";
-        known.textContent = [
-          item?.work && "За семестр по аттестации — " + item.work,
-          item?.exam && "Экзамен по журналу — " + item.exam,
-          item?.official && "Итог ГрГУ — " + item.official,
-        ].filter(Boolean).join(". ");
-        known.classList.toggle("hidden", !known.textContent);
-        work.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-      subject.onchange();
-    },
-    onCalculate(handler) {
-      dialog.addEventListener("input", () => handler(
-        work.value === "" ? null : work.valueAsNumber,
-        exam.value === "" ? null : exam.valueAsNumber,
-        Number(goal.value),
-      ));
-    },
-    estimate({ work, exam, result }) {
-      const out = $("#calc-out");
-      const minimum = $("#calc-min");
-      minimum.textContent = "";
-      if (!result) {
-        out.html = work === null ? "Введи оценку за семестр" : "Нужны целые баллы от 1 до 10";
-        return;
-      }
-      out.html = (exam === null ? "Введи балл за экзамен для расчёта итога" :
-        `<b>Примерный итог · ${result.rounded}</b><span>${work} × 0,4 + ${exam} × 0,6 = ${result.raw.toFixed(1).replace(".", ",")}</span>`) +
-        (exam !== null && exam < 4 ? '<small class="warn">Экзамен ниже 4. Расчёт не означает сдачу.</small>' : "") +
-        (work < 4 ? '<small class="warn">Уточни допуск у преподавателя.</small>' : "");
-      minimum.textContent = result.minimum ? "На экзамене нужно минимум " + result.minimum : "Даже с 10 за экзамен этого итога не достичь.";
     },
   };
 }

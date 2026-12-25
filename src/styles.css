@@ -1056,3 +1056,5 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 #calc-dialog form, #calc-dialog label, #calc-subject { min-width: 0; max-width: 100%; }
 #calc-dialog form { margin-bottom: 0; }
 #calc-known { overflow-wrap: anywhere; }
+#calc-dialog .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#calc-dialog input { min-width: 0; width: 100%; }

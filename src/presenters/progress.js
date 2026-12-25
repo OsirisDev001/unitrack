@@ -1,11 +1,13 @@
-import { estimateSubjects, gradeEstimate, studyResults, scheduledRetakes } from "../study.js";
+import { estimateSubjects, studyResults, scheduledRetakes } from "../study.js";
 
-export function progressPresenter(view, journals = new Map()) {
+export function progressPresenter(view, calculator, journals = new Map()) {
   let study = {};
+  let asOf;
   let pane = "session";
 
   function render(data, days, now) {
     study = data;
+    asOf = now;
     const { sessions, current, work } = studyResults(data, now);
     const retakes = scheduledRetakes(current?.items || [], days, now);
     const upcoming = retakes.filter((r) => !r.item);
@@ -17,9 +19,6 @@ export function progressPresenter(view, journals = new Map()) {
     pane = name;
     view.select(pane);
   });
-  view.onOpen(() => view.subjects(estimateSubjects(study, journals)));
-  view.onCalculate((work, exam, goal) => {
-    view.estimate({ work, exam, result: gradeEstimate(work, exam, goal) });
-  });
+  view.onOpen(() => calculator.open(estimateSubjects(study, journals, asOf)));
   return { render, reset: () => { pane = "session"; study = {}; } };
 }
