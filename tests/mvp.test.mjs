@@ -29,14 +29,14 @@ test("модели и презентеры загружаются без бра�
   }
 });
 
-test("калькулятор показывает итог портала отдельно, ручной ввод не меняет оценки", () => {
-  let actions, fields, output, open;
+test("калькулятор открывается под предметом, прогноз не меняет средний балл", () => {
+  let actions, fields, output, open, summary, anchor;
   const calculator = calculatorPresenter({
-    bind(a) { actions = a; }, subjects() {}, open() {},
+    bind(a) { actions = a; }, place(id) { anchor = id; return true; }, close() { anchor = null; },
     fill(item) { fields = item; }, estimate(data) { output = data; },
   });
   const progress = progressPresenter({
-    onSelect() {}, select() {}, show() {}, onOpen(fn) { open = fn; },
+    onSelect() {}, select() {}, show(data) { summary = data.finals[0]; }, onOpen(fn) { open = fn; },
   }, calculator);
   const study = {
     getChoosenCourses: { student: { KURS: 2 } },
@@ -44,20 +44,27 @@ test("калькулятор показывает итог портала отд
     getProgress: [{ NDISC: "Сети", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "8" }],
   };
   progress.render(study, [], new Date(2027, 0, 12));
-  open();
-  assert.deepEqual(fields, { work: 9, exam: null, official: 8 });
+  const id = summary.rows[0].id;
+  open(id);
+  assert.equal(anchor, id);
+  assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 8]);
   assert.equal(output.result.minimum, 7);
-  actions.calculate(9, 7, 8);
-  assert.deepEqual(output.result, { raw: 7.8, rounded: 8, minimum: 7 });
-  actions.select("manual");
-  assert.deepEqual(fields, { work: null, exam: null, official: null });
-  actions.calculate(5, 8, 7);
+  actions.calculate(9, 3, 8, 4);
+  assert.equal(output.result.rounded, 5);
+  assert.equal(summary.avg, 8);
+  progress.render(study, [], new Date(2027, 0, 12));
+  assert.equal(anchor, id);
+  assert.equal(output.result.rounded, 5);
+  open(id);
+  assert.equal(anchor, null);
+  open("manual");
+  assert.deepEqual([fields.work, fields.exam], [null, null]);
+  actions.calculate(5, 8, 7, 4);
   assert.deepEqual(output.result, { raw: 6.8, rounded: 7, minimum: 8 });
-  actions.select("0");
-  assert.deepEqual(fields, { work: 9, exam: null, official: 8 });
-  assert.equal(output.result.minimum, 5);
-  calculator.open([]);
-  assert.equal(output.result, null);
+  open(id);
+  assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 7]);
+  progress.reset();
+  assert.equal(anchor, null);
 });
 
 test("при переносе пары срок сохраняется один раз и передаётся в синхронизацию", async () => {

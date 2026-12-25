@@ -1,31 +1,35 @@
 import { gradeEstimate } from "../study.js";
 
-// Черновик живёт только в диалоге. Пересчёт не изменяет данные портала.
+// Черновик не меняет ни оценки портала, ни средний балл.
 export function calculatorPresenter(view) {
-  let subjects = [];
+  let selected = null;
   let goal = 8;
 
-  function calculate(work, exam, target) {
+  function calculate(work, exam, target, weight) {
     goal = target;
-    view.estimate({ work, exam, result: gradeEstimate(work, exam, goal) });
+    view.estimate({ work, exam, weight, result: gradeEstimate(work, exam, goal, weight) });
   }
 
-  function select(index) {
-    const item = subjects[index];
-    const work = item?.work ?? null;
-    const exam = item?.exam ?? null;
-    view.fill({ work, exam, official: item?.official ?? null });
-    calculate(work, exam, goal);
+  function close() {
+    if (selected !== null) view.close();
+    selected = null;
   }
 
-  view.bind({ select, calculate });
-
-  function open(items) {
-    subjects = items;
-    view.subjects(items.map((item) => item.name), goal);
-    select(items.length ? 0 : "manual");
-    view.open();
+  function sync() {
+    if (selected !== null && !view.place(selected)) close();
   }
 
-  return { open };
+  function open(id, item = {}) {
+    const same = selected === id;
+    close();
+    if (same) return;
+    selected = id;
+    const { work = null, exam = null, weight = 4, kind = "Экзамен", journal = false } = item;
+    view.fill({ work, exam, weight, kind, journal, goal });
+    calculate(work, exam, goal, weight);
+    sync();
+  }
+
+  view.bind({ calculate, close });
+  return { open, close, sync };
 }

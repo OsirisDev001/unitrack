@@ -5,17 +5,17 @@ import { animateIn } from "./ui.js";
 
 const pluralBooks = (n) => { const a = n % 100, b = n % 10; return `${n} ${a > 10 && a < 20 ? "книг" : b === 1 ? "книга" : b >= 2 && b <= 4 ? "книги" : "книг"}`; };
 
-function studyHTML({ sessions, current, work, hasRetakes, r, books, courses, sem, orders, groups, h }) {
+function studyHTML({ sessions, current, work, finals, hasRetakes, r, books, courses, sem, orders, groups, h }) {
   const parts = [];
   if (current) {
-    const scores = sessions.filter((g) => g.avg !== null).slice(0, 8).reverse();
-    const bars = scores.map((s) => `<span class="sx-bar ${s === current ? "now" : ""}" title="${esc(s.label)}">
+    const scores = finals.filter((g) => g.avg !== null).slice(0, 8).reverse();
+    const bars = scores.map((s) => `<span class="sx-bar ${s === current.finals ? "now" : ""}" title="${esc(s.label)}">
       <i style="height:${s.avg * 10}%"></i><span>${s.avg.toFixed(1)}</span></span>`).join("");
     parts.push(`<button class="sx-card sx-hero" data-go-detail="progress">
       <span class="sx-k"><span class="ico ico-cap"></span>Успеваемость · Сессия</span>
       <span class="sx-big"><b>${current.passed} из ${current.items.length}</b><small>сдано · ${esc(current.label)}</small></span>
       <span class="sx-sub">${sessionSummary(current)}</span>
-      ${scores.length > 1 ? `<span class="sx-bars" aria-label="Средний балл по сессиям">${bars}</span>` : ""}
+      ${scores.length > 1 ? `<span class="sx-bars" aria-label="Средний итог по семестрам">${bars}</span>` : ""}
     </button>`);
   } else if (sessions.length || work.length || hasRetakes) {
     parts.push(`<button class="sx-card sx-hero" data-go-detail="progress">

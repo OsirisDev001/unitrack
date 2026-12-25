@@ -295,22 +295,27 @@
 
   <div class="toast hidden" id="toast" role="status"></div>
 
-  <!-- Калькулятор оценки -->
-  <dialog id="calc-dialog" aria-labelledby="calc-title">
-    <form method="dialog" class="stack">
-      <div class="card-head"><h2 id="calc-title">Расчёт оценки</h2><button class="btn btn-sm" aria-label="Закрыть" formnovalidate>Готово</button></div>
-      <label>Предмет<select id="calc-subject"></select></label>
-      <small id="calc-known" class="muted hidden"></small>
-      <div class="row2">
-        <label>Семестр · 40%<input type="number" min="1" max="10" inputmode="numeric" id="calc-work" placeholder="1–10" /></label>
-        <label>Экзамен · 60%<input type="number" min="1" max="10" inputmode="numeric" id="calc-exam" placeholder="1–10" /></label>
-      </div>
-      <output id="calc-out" aria-live="polite"></output>
-      <label>Хочу получить в итоге<select id="calc-goal"></select></label>
+  <section id="calc-panel" class="hidden" aria-label="Расчёт оценки">
+    <div class="calc-fields">
+      <label>Семестр<input type="number" min="1" max="10" inputmode="numeric" id="calc-work" placeholder="1–10" /></label>
+      <label><span id="calc-kind">Экзамен</span><input type="number" min="1" max="10" inputmode="numeric" id="calc-exam" placeholder="1–10" /></label>
+      <div>Итог<output id="calc-out" aria-live="polite" for="calc-work calc-exam"></output></div>
+    </div>
+    <div class="calc-line">
+      <label>Цель<select id="calc-goal"></select></label>
       <output id="calc-min" aria-live="polite"></output>
-      <small class="muted">Примерный расчёт с округлением до целого. Допуск и итоговую оценку определяет ГрГУ.</small>
-    </form>
-  </dialog>
+    </div>
+    <small id="calc-note" class="muted"></small>
+    <div class="calc-line">
+      <select id="calc-weight" aria-label="Вес семестра и ответа">
+        <option value="3">30% / 70%</option>
+        <option value="4" selected>40% / 60%</option>
+        <option value="5">50% / 50%</option>
+        <option value="0">Комиссия</option>
+      </select>
+      <button class="link" id="calc-close">Готово</button>
+    </div>
+  </section>
 
   <dialog id="skip-dialog">
     <form method="dialog">

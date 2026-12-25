@@ -1,4 +1,5 @@
-import { normalizeRating, normalizeCourses, currentSemesterNumber, normalizeOrders, normalizeGroups, normalizeHostel, studyResults, scheduledRetakes } from "../study.js";
+import { normalizeRating, normalizeCourses, currentSemesterNumber, normalizeOrders, normalizeGroups, normalizeHostel, scheduledRetakes } from "../study.js";
+import { academicResults } from "../models/finals.js";
 
 export function studyPresenter({ view, state, store, progress, calendar, go, openExternal, toast }) {
   const { study, libraryBooks, myProfile } = store;
@@ -15,7 +16,7 @@ export function studyPresenter({ view, state, store, progress, calendar, go, ope
   }
 
   function render(now = new Date()) {
-    const results = studyResults(state.study, now);
+    const results = academicResults(state.study, now);
     const hasRetakes = !results.current && scheduledRetakes([], calendar.publishedDays(now), now).length > 0;
     view.show({ ...data(now), ...results, hasRetakes });
   }

@@ -187,6 +187,7 @@ const DEMO_STUDY = {
   },
   getChoosenCourses: { student: { FIO_R: "Иванов Иван Иванович", N_ZACH: "2024-0001 ", KURS: "3", N_GRYP: MY_GROUP, NAME_SPEC: "Программная инженерия", N_VOB: "дневная", N_OTDEL: " математики и информатики" } },
   getProgress: [
+    { DOCEN: demoDate(-4), NPOCEN: "Дифференцированный зачёт", NDISC: "Компьютерные сети", OCENS: "6" },
     { DOCEN: demoDate(-1), NPOCEN: "Зачёт", NDISC: "Высшая математика", OCENS: "не зачтено", FIO_TN: "СОКОЛОВА Е.А." },
     { DOCEN: demoDate(-2), NPOCEN: "Экзамен", NDISC: "Базы данных", OCENS: "8", FIO_TN: "ЛЕБЕДЕВ К.А." },
     { DOCEN: demoDate(-6), NPOCEN: "Экзамен", NDISC: "Базы данных", OCENS: "3", FIO_TN: "ЛЕБЕДЕВ К.А." },
@@ -197,6 +198,8 @@ const DEMO_STUDY = {
     { DOCEN: "15.01.2026", NPOCEN: "Экзамен", NDISC: "Математический анализ", OCENS: "6(шесть)", FIO_TN: "СОКОЛОВА Е.А." },
   ],
   getAttestation: [
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Компьютерные сети", OCEN: "8" },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Программная инженерия", OCEN: "7" },
     { SEMESTR: demoAcad().sem, NAME_DISC: "Высшая математика", OCEN: "7", childs: [{ NN: "1", DOCEN: demoDate(-12), OCEN: "7" }] },
     { SEMESTR: demoAcad().sem, NAME_DISC: "Базы данных", OCEN: "9", childs: [
       { NN: "1", DOCEN: demoDate(-18), OCEN: "6" }, { NN: "2", DOCEN: demoDate(-9), OCEN: "9" },

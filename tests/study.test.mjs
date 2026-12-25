@@ -1,8 +1,9 @@
+import { academicResults, journalExam } from "../src/models/finals.js";
 import test from "node:test";
 import { normalizeSchedule } from "../src/logic.js";
 import assert from "node:assert/strict";
 import {
-  prettyName, gradeNumber, gradeStatus, gradeEstimate, estimateSubjects, studyResults, scheduledRetakes, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
+  prettyName, gradeNumber, gradeStatus, gradeEstimate, studyResults, scheduledRetakes, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
   normalizeLibrary, normalizeHostel, normalizeProfile, shortFio, initials, gradebookHtml, normalizeGroups, normalizeCourses, currentSemesterNumber, courseUrl,
 } from "../src/study.js";
 
@@ -171,50 +172,117 @@ test("пересдача с сокращением ИКТ в личном рас
   assert.deepEqual(scheduledRetakes(current.items, days, now), []);
 });
 
-test("расчёт 40/60, округление, минимум за экзамен и недостижимый итог", () => {
-  assert.deepEqual(gradeEstimate(7,8,8), {raw:7.6, rounded:8, minimum:8});
-  assert.equal(gradeEstimate(10,4,4).minimum,4);
-  assert.equal(gradeEstimate(4,10,9).minimum,null);
-  assert.equal(gradeEstimate(0,5,5),null);
-  for (let work=1; work<=10; work++) for (let goal=4; goal<=10; goal++) {
-    const {minimum} = gradeEstimate(work, 4, goal);
-    const reach = (exam) => Math.round(0.4*work + 0.6*exam) >= goal;
-    if (minimum === null) assert.ok(!reach(10));
-    else {
-      assert.ok(reach(minimum));
-      if (minimum>4) assert.ok(!reach(minimum-1));
-    }
+test("положение ГрГУ, приложение на стр. 5 — все итоги и минимальный ответ для каждой цели", () => {
+  // Строки — текущая аттестация, столбцы — ответ. A обозначает 10.
+  const tables = {
+    3: ["1223455677","1233456678","1234456778","1334556788","1344566789",
+        "1345567789","1445667889","1455677899","145667889A","145677899A"],
+    4: ["1223345566","1233445667","1234455677","1334556678","1344566778",
+        "1445567788","1455667889","1456677899","155677889A","156678899A"],
+    5: ["1223344556","1233445566","1334455667","1344556677","1445566778",
+        "1455667788","1556677889","1566778899","166778899A","16778899AA"],
+  };
+  for (const weight of [3, 4, 5]) {
+    tables[weight].forEach((row, i) => {
+      const grades = [...row].map((c) => parseInt(c, 16));
+      grades.forEach((value, j) => {
+        assert.equal(gradeEstimate(i + 1, j + 1, 4, weight).rounded, value, [weight, i+1, j+1].join("/"));
+      });
+      for (let goal = 4; goal <= 10; goal++) {
+        const expected = grades.findIndex((n) => n >= goal) + 1 || null;
+        assert.equal(gradeEstimate(i + 1, null, goal, weight).minimum, expected);
+      }
+    });
   }
+  assert.deepEqual(gradeEstimate(7, 8, 8), { raw: 7.6, rounded: 8, minimum: 8 });
+  assert.equal(gradeEstimate(0, 5, 5), null);
+  assert.equal(gradeEstimate(10, 1, 4).rounded, 1);
+  assert.equal(gradeEstimate(null, 1, 4).rounded, 1);
+  assert.deepEqual(gradeEstimate(null, 5, 7, 0), { raw: 5, rounded: 5, minimum: 7 });
 });
 
-test("калькулятор подставляет аттестацию текущего семестра и отдельный экзамен из журнала", () => {
+test("средний учитывает округлённые итоги экзамена и дифзачёта, но не обычный зачёт", () => {
+  const data = {
+    getChoosenCourses: { student: { KURS: 2 } },
+    getAttestation: [
+      { NAME_DISC: "Сети", SEMESTR: 3, OCEN: "7" },
+      { NAME_DISC: "Физика", SEMESTR: 3, OCEN: "9", NPOCEN: "Диф. зачёт" },
+      { NAME_DISC: "История", SEMESTR: 3, OCEN: "зачтено" },
+      { NAME_DISC: "Сети", SEMESTR: 1, OCEN: "4" },
+    ],
+    getProgress: [
+      { NDISC: "Сети", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "3" },
+      { NDISC: "Физика", NPOCEN: "Дифференцированный зачет", DOCEN: "22.12.26", OCENS: "8" },
+      { NDISC: "История", NPOCEN: "Зачёт", DOCEN: "22.12.26", OCENS: "зачтено" },
+      { NDISC: "Сети", NPOCEN: "Экзамен", DOCEN: "10.01.26", OCENS: "8" },
+    ],
+  };
   const now = new Date(2027, 0, 12);
-  const course = { kdisc: "10", year: 2026, semestr: 3 };
+  const { finals, current } = academicResults(data, now);
+  assert.deepEqual(finals.map((t) => [t.number, t.counted, t.avg]), [[3, 2, 6.5], [1, 1, 6]]);
+  assert.deepEqual(finals[0].rows.map((r) => r.final), [5, 8]);
+  assert.deepEqual([current.passed, current.failed], [3, 0]);
+  assert.equal(current.items[0].gradeNum, 3);
+  assert.equal(current.items[0].calculation.final, 5);
+  delete data.getChoosenCourses;
+  assert.ok(academicResults(data, now).sessions.every((s) => s.finals.avg === null));
+});
+
+test("пересдача с комиссией, пустые ведомости и дубликаты оценок", () => {
+  const now = new Date(2027, 0, 12);
+  const attempt = (day, score, kind = "Экзамен") =>
+    ({ NDISC: "Сети", NPOCEN: kind, DOCEN: day + ".01.27", OCENS: score });
+  const data = {
+    getChoosenCourses: { student: { KURS: 2 } },
+    getAttestation: [{ NAME_DISC: "Сети", SEMESTR: 3, OCEN: "4" }],
+    getProgress: [attempt(1, "1"), attempt(1, "1"), attempt(2, "—"), attempt(3, "8", "Экзамен (пересдача)")],
+  };
+  const result = () => academicResults(data, now).finals[0];
+  assert.equal(result().avg, 6);
+  data.getProgress[3].OCENS = "2";
+  data.getProgress.push(attempt(4, "8"));
+  assert.equal(result().avg, 8);
+  data.getProgress = [attempt(4, "7", "Экзамен с комиссией")];
+  delete data.getAttestation;
+  assert.equal(result().avg, 7);
+});
+
+test("нет пары оценок или они неоднозначны — без итога и ложного долга", () => {
+  const now = new Date(2027, 0, 12);
   const data = {
     getChoosenCourses: { student: { KURS: 2 } },
     getAttestation: [
       { NAME_DISC: "Математика", SEMESTR: 2, OCEN: "4" },
       { NAME_DISC: "Математика", SEMESTR: 3, OCEN: "7" },
-      { NAME_DISC: "Физика", SEMESTR: 3, OCEN: "зачтено" },
-      { NAME_DISC: "История", SEMESTR: 1, OCEN: "9" },
+      { NAME_DISC: "Математика", SEMESTR: 3, OCEN: "6" },
+      { NAME_DISC: "Физика", SEMESTR: 3, OCEN: "9" },
+      { NAME_DISC: "История", SEMESTR: 3, OCEN: "зачтено" },
     ],
-    getProgress: [{ NDISC: "Математика", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "8" }],
+    getProgress: [{ NDISC: "Математика", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "3" }],
+  };
+  const { current, finals } = academicResults(data, now);
+  assert.deepEqual([current.failed, current.pending], [0, 1]);
+  assert.deepEqual(finals[0].rows.map((r) => [r.work, r.exam, r.final]), [[null, 3, null], [9, null, null]]);
+  assert.equal(finals[0].avg, null);
+  assert.equal(finals[1].rows[0].exam, null);
+});
+
+test("для прогноза подходит только отдельная оценка за экзамен из журнала этого семестра", () => {
+  const now = new Date(2027, 0, 12);
+  const course = { kdisc: "10", year: 2026, semestr: 3 };
+  const data = {
+    getChoosenCourses: { student: { KURS: 2 } },
     getCoursesData: { 2: { 3: [{ ...course, course_name_ru: "Математика", course_id: "99" }] } },
   };
-  const items = estimateSubjects(data, new Map(), now);
-  assert.deepEqual(items, [
-    { name:"Математика", work:7, official:8, exam:null },
-    { name:"Физика", work:null, official:null, exam:null },
-  ]);
-  assert.deepEqual(gradeEstimate(7,null,8), {raw:null, rounded:null, minimum:8});
   const journals = new Map([["10", { course, items: [
     { kind:"Экзамен", date:"2026-06-08", mark:"4" },
     { kind:"Экзамен (письменно)", date:"2027-01-10", mark:"9" },
     { kind:"Практика", date:"2027-01-11", mark:"5" },
   ] }]]);
-  assert.equal(estimateSubjects(data, journals, now)[0].exam, 9);
-  data.getAttestation.push({ NAME_DISC: "Математика", SEMESTR: 3, OCEN:"6" });
-  assert.equal(estimateSubjects(data, journals, now)[0].work, null);
+  assert.equal(journalExam(data, journals, now, "Математика"), 9);
+  assert.equal(journalExam(data, journals, now, "Дискретная математика"), null);
+  journals.get("10").items.splice(1, 1);
+  assert.equal(journalExam(data, journals, now, "Математика"), null);
 });
 
 test("во время второй пары пересдачи видно исходное время начала и общий конец", () => {

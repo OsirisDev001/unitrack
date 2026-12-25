@@ -36,7 +36,6 @@ export function reset() {
   $("#search-input").value = "";
   $("#journal-body").html = "";
   $("#login-user").value = "";
-  $("#calc-dialog").close();
 }
 
 export function status(state) {
