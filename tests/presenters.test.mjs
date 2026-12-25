@@ -120,3 +120,59 @@ test("сбой пропусков не блокирует оценки, повт
     assert.ok(state.lastSync);
   } finally { updates.stop(); }
 });
+
+test("установка APK не зависит от браузера, двойное нажатие не запускает вторую загрузку", async () => {
+  const { updatesPresenter } = await import("../src/presenters/updates.js");
+  let clicks, calls = 0, checks = 0, resume, fallback = false, busy;
+  const urls = [];
+  const page = "https://github.com/OsirisDev001/unitrack/releases/latest";
+  const api = {
+    async checkUpdate() { checks++; return { available: true, asset: "release.apk", page }; },
+    installUpdate() {
+      calls++;
+      if (calls === 1) return new Promise((resolve) => { resume = resolve; });
+      if (calls === 2) throw new Error("Нет разрешения");
+    },
+  };
+  const view = {
+    bind(actions) { clicks = actions; }, busy(value) { busy = value; }, release() {},
+    message() {}, fallback() { fallback = true; },
+  };
+  const updater = updatesPresenter({ api, view, android: true, openRelease: (url) => urls.push(url) });
+  await updater.check();
+  const waiting = clicks.install();
+  await clicks.install();
+  await updater.check();
+  assert.deepEqual([calls,checks,busy],[1,1,true]);
+  resume();
+  await waiting;
+  assert.equal(busy,false);
+  await clicks.install();
+  assert.equal(fallback,true);
+  assert.deepEqual(urls,[]);
+  await clicks.install();
+  assert.equal(calls,3);
+  clicks.fallback();
+  assert.deepEqual(urls,[page]);
+});
+
+test("если в релизе ещё нет APK, открыть страницу релиза только по нажатию", async () => {
+  const { updatesPresenter } = await import("../src/presenters/updates.js");
+  const page = "https://github.com/OsirisDev001/unitrack/releases/latest";
+  const urls = [];
+  let release = { available: true, asset: null, page };
+  const updater = updatesPresenter({
+    api: { checkUpdate: async () => release },
+    view: { bind() {}, busy() {}, release() {}, message() {} },
+    android: true,
+    openRelease: (url) => urls.push(url),
+  });
+  await updater.check();
+  assert.deepEqual(urls, []);
+  await updater.install();
+  assert.deepEqual(urls, [page]);
+  release = { available: false, asset: null, page };
+  await updater.check();
+  await updater.install();
+  assert.deepEqual(urls, [page]);
+});

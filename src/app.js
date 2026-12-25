@@ -5,6 +5,8 @@ import {
   normalizeTeachers, mondayOf, addDays, isoDate, buildWeek, weekLessons, forecastWeek, weekLabel, parseIsoDate,
 } from "./logic.js";
 import { roomLoader } from "./rooms.js";
+import { updatesPresenter } from "./presenters/updates.js";
+import { updatesView } from "./views/updates.js";
 import { refreshPresenter } from "./presenters/refresh.js";
 import { roomsPresenter } from "./presenters/rooms.js";
 import { roomsView } from "./views/rooms.js";
@@ -28,9 +30,9 @@ import {
 
 /** Ссылки на сайт открываем во внешнем браузере (там пользователь уже залогинен). */
 function openExternal(url) {
-  const opener = window.__TAURI__?.opener;
-  if (opener?.openUrl) opener.openUrl(url).catch(() => window.open(url, "_blank"));
-  else window.open(url, "_blank", "noopener");
+  if (!tauri) return window.open(url, "_blank", "noopener");
+  return tauri.invoke("plugin:opener|open_url", { url })
+    .catch(() => toast("Не удалось открыть ссылку. Проверь браузер по умолчанию."));
 }
 
 // ---------- состояние ----------
@@ -1893,67 +1895,20 @@ document.addEventListener("click", (e) => {
 
 // ---------- обновления ----------
 
-const isAndroid = /Android/i.test(navigator.userAgent);
-const upd = { info: null, busy: false };
-
-async function checkUpdates(manual) {
-  if (!api.checkUpdate || upd.busy) return;
-  upd.busy = true;
-  const msg = $("#update-msg");
-  if (manual) { msg.textContent = "Проверяю…"; $("#update-check").disabled = true; }
-  try {
-    const u = await api.checkUpdate();
-    upd.info = u;
-    api.save("update_checked", String(Date.now()));
-    const has = u.available;
-    $("#update-install").classList.toggle("hidden", !has);
-    ["#update-dot", "#update-dot-m"].forEach((s) => $(s)?.classList.toggle("hidden", !has));
-    // Плашка на главном экране: видно сразу, без захода в настройки.
-    const ub = $("#upd-banner");
-    ub.classList.toggle("hidden", !has);
-    if (has) ub.html = `<span><b>Доступна версия ${esc(u.latest)}</b><small>у тебя ${esc(u.current)}</small></span><i>Обновить</i>`;
-    if (has) {
-      // Описание релиза от GitHub — это ссылки и разметка, в окошке они только ломают вёрстку.
-      msg.textContent = `Доступна версия ${u.latest}.`;
-      $("#update-install").textContent = "Обновить";
-      if (!manual) toast(`Вышла версия ${u.latest}`);
-    } else if (manual) {
-      msg.textContent = u.latest ? `У тебя последняя версия (${u.current}).` : "Релизов пока нет.";
-    }
-  } catch (err) {
-    if (manual) msg.textContent = String(err);
-  } finally {
-    upd.busy = false;
-    $("#update-check").disabled = false;
-  }
-}
-
-$("#update-check").addEventListener("click", () => checkUpdates(true));
-$("#upd-banner").addEventListener("click", () => {
-  go("settings");
-  setTimeout(() => $("#update-install").click(), 350);
-});
-$("#update-install").addEventListener("click", async () => {
-  const u = upd.info;
-  if (!u?.available) return;
-  if (!u.asset) { openExternal(u.page); return; }
-  $("#update-install").disabled = true;
-  $("#update-msg").textContent = isAndroid
-    ? "Скачиваю обновление… Потом Android спросит «Установить?» — задачи сохранятся."
-    : "Скачиваю установщик… Приложение перезапустится само.";
-  try {
-    await api.installUpdate(u.asset);
-    if (isAndroid) $("#update-msg").textContent = "Нажми «Установить» в окне Android.";
-  } catch (err) { $("#update-msg").textContent = String(err); }
-  finally { $("#update-install").disabled = false; }
+const updater = updatesPresenter({
+  api, android: phone.available, openRelease: openExternal,
+  view: updatesView(() => {
+    go("settings");
+    requestAnimationFrame(() => $("#update-msg").scrollIntoView({ block: "center" }));
+  }, toast),
 });
 
 async function initUpdates() {
   if (!api.version) { $("#app-version").textContent = "демо"; return; }
   try { $("#app-version").textContent = `версия ${await api.version()}`; } catch {}
   // Проверяем при каждом запуске и потом раз в 6 часов — это один короткий запрос к GitHub.
-  setTimeout(() => checkUpdates(false), 4000);
-  setInterval(() => { if (!document.hidden) checkUpdates(false); }, 6 * 3600_000);
+  setTimeout(() => updater.check(), 4000);
+  setInterval(() => { if (!document.hidden) updater.check(); }, 6 * 3600_000);
 }
 
 // ---------- зачёты и экзамены ----------

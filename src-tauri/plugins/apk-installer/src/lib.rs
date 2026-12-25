@@ -7,7 +7,7 @@ use tauri::{
     Manager, Runtime,
 };
 
-/// Android ещё не разрешил приложению ставить APK — открыли нужный экран настроек.
+/// После возврата из настроек Android по-прежнему запрещает установку APK.
 pub const NEED_PERMISSION: &str = "NEED_PERMISSION";
 
 pub struct ApkInstaller<R: Runtime> {
@@ -18,14 +18,15 @@ pub struct ApkInstaller<R: Runtime> {
 }
 
 impl<R: Runtime> ApkInstaller<R> {
-    pub fn install(&self, path: &Path) -> Result<(), String> {
+    pub async fn install(&self, path: &Path) -> Result<(), String> {
         #[cfg(target_os = "android")]
         {
             self.handle
-                .run_mobile_plugin::<serde_json::Value>(
+                .run_mobile_plugin_async::<serde_json::Value>(
                     "install",
                     serde_json::json!({ "path": path.to_string_lossy() }),
                 )
+                .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
         }

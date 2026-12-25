@@ -1,13 +1,17 @@
 package by.tomashevich.apkinstaller
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -54,34 +58,59 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun install(invoke: Invoke) {
+        openInstaller(invoke, true)
+    }
+
+    // На некоторых устройствах системные настройки возвращают RESULT_CANCELED даже
+    // после выдачи разрешения. Проверяем его заново, когда приложение на экране.
+    @ActivityCallback
+    @Suppress("UNUSED_PARAMETER")
+    fun afterInstallPermission(invoke: Invoke, result: ActivityResult) {
+        activity.window.decorView.post { openInstaller(invoke, false) }
+    }
+
+    private fun openInstaller(invoke: Invoke, askPermission: Boolean) {
         try {
-            val args = invoke.parseArgs(InstallArgs::class.java)
-            val file = File(args.path).canonicalFile
+            val file = File(invoke.parseArgs(InstallArgs::class.java).path).canonicalFile
             val updates = File(activity.cacheDir, "updates").canonicalFile
-            // Ставим только то, что приложение само скачало в свою папку обновлений.
-            if (file.parentFile != updates || !file.name.endsWith(".apk") || !file.isFile) {
-                invoke.reject("Файл обновления не найден")
+            if (file.parentFile != updates || file.name != "UniTrack-update.apk" || !file.isFile) {
+                invoke.reject("Файл обновления не найден. Повтори загрузку.")
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !activity.packageManager.canRequestPackageInstalls()
             ) {
-                activity.startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + activity.packageName)
-                    )
-                )
-                invoke.reject("NEED_PERMISSION")
+                if (!askPermission) {
+                    invoke.reject("NEED_PERMISSION")
+                    return
+                }
+                val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.packageName))
+                startActivityForResult(invoke, settings, "afterInstallPermission")
                 return
             }
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".updates", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                clipData = ClipData.newRawUri("UniTrack", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            activity.startActivity(intent)
+            try {
+                activity.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                // На части прошивок установщик не зарегистрирован для ACTION_VIEW.
+                @Suppress("DEPRECATION")
+                val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE, uri).apply {
+                    clipData = intent.clipData
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                activity.startActivity(fallback)
+            }
             invoke.resolve()
+        } catch (_: ActivityNotFoundException) {
+            invoke.reject("Android не нашёл системное окно установки. Проверь настройки установки приложений.")
+        } catch (_: SecurityException) {
+            invoke.reject("Android запретил установку. Проверь ограничения устройства и разрешение для UniTrack.")
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: "Не удалось открыть установку")
         }

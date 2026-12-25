@@ -767,14 +767,15 @@ async fn install_update(app: tauri::AppHandle, url: String) -> Result<(), String
             if bytes.len() < 1_000_000 || &bytes[..4] != b"PK\x03\x04" {
                 return Err("Скачанный файл не похож на APK".into());
             }
-            let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+            let tmp = dir.join("UniTrack-update.part");
+            fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
+            fs::rename(tmp, &path).map_err(|e| e.to_string())?;
             app.state::<UpdateState>().remember(&url);
         }
-        app.apk_installer().install(&path).map_err(|e| {
+        app.apk_installer().install(&path).await.map_err(|e| {
             if e.contains(NEED_PERMISSION) {
-                "Разреши UniTrack устанавливать приложения (настройки уже открыты), вернись и нажми «Обновить» ещё раз".to_string()
+                "Android не выдал разрешение на установку для UniTrack. На Samsung проверь, нет ли ограничений в разделе «Безопасность и конфиденциальность».".to_string()
             } else {
                 e
             }
