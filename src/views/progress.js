@@ -39,7 +39,7 @@ function sessionRow(i, retake) {
     ${calc && i.gradeNum !== null ? `<div class="grade">${i.gradeNum}</div>` : gradeHTML(i.status, i.gradeNum)}
     <div><div class="row-title">${esc(i.subject)}</div>
       <div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div>
-      ${calc ? `<button class="link calc-link" data-calc="${esc(calc.id)}" aria-expanded="false">${calc.final === null ? "Рассчитать итог" : "Итог " + calc.final} ›</button>` : ""}
+      ${calc?.final != null ? `<div class="row-sub">Итог · ${calc.final}</div>` : ""}
       ${i.attempts.length > 1 ? `<details class="row-sub attempts"><summary>Попытки (${i.attempts.length})</summary>
         ${i.attempts.map((a) => `<div>${fmtDay(a.date)} · ${esc(a.grade || "Нет результата")}</div>`).join("")}</details>` : ""}
     </div>
@@ -62,11 +62,10 @@ function workRow(i) {
 
 function finalRow(row) {
   const subtitle = row.weight ? `Семестр ${row.work ?? "—"} · ${row.kind.toLowerCase()} ${row.exam ?? "—"}` : "Пересдача с комиссией";
-  return `<button class="row-item result-row final-row" data-calc="${esc(row.id)}" aria-expanded="false">
+  return `<div class="row-item result-row final-row">
     <span><span class="row-title">${esc(row.name)}</span><span class="row-sub">${subtitle}</span></span>
     <span class="grade ${row.final !== null ? "g" + row.final : ""}">${row.final ?? "—"}</span>
-    <span class="calc-chevron" aria-hidden="true"></span>
-  </button>`;
+  </div>`;
 }
 
 function finalTerm(term) {
@@ -85,7 +84,6 @@ function progressHTML({ sessions, current, work, finals, retakes, upcoming }) {
       <button class="seg-btn" data-seg="finals">Итоги</button>
     </div>
     <div class="grade-tools">
-      <button class="link" data-calc="manual" aria-expanded="false">Калькулятор</button>
       <button class="link" data-go="notifications">История оценок ›</button>
     </div>
     <div data-pane="session">
@@ -110,7 +108,7 @@ function progressHTML({ sessions, current, work, finals, retakes, upcoming }) {
         <div class="list">${g.items.map(workRow).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
     </div>
     <div data-pane="finals">
-      <p class="muted small">Семестр 40% · ответ 60%. Нажми на предмет, чтобы рассчитать оценку.</p>
+      <p class="muted small">Семестр 40% · ответ 60%.</p>
       ${finals.map(finalTerm).join("") || '<div class="empty">Баллов для расчёта пока нет.</div>'}
       ${finals.length ? '<p class="muted small">Средний балл рассчитан по округлённым итогам экзаменов и дифзачётов. Прочерк означает, что данных пока не хватает.</p>' : ""}
     </div>`;
@@ -136,12 +134,6 @@ export function progressView(animate) {
         if (!button) return;
         handler(button.dataset.seg);
         animate($(`[data-pane="${button.dataset.seg}"]`));
-      });
-    },
-    onOpen(handler) {
-      $("#detail-body").addEventListener("click", (e) => {
-        const button = e.target.closest("[data-calc]");
-        if (button) handler(button.dataset.calc);
       });
     },
   };

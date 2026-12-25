@@ -295,19 +295,6 @@
 
   <div class="toast hidden" id="toast" role="status"></div>
 
-  <section id="calc-panel" class="hidden" aria-label="Расчёт оценки">
-    <div class="calc-fields">
-      <label>Семестр<input type="number" min="1" max="10" inputmode="numeric" id="calc-work" placeholder="1–10" /></label>
-      <label><span id="calc-kind">Экзамен</span><input type="number" min="1" max="10" inputmode="numeric" id="calc-exam" placeholder="1–10" /></label>
-      <div>Итог<output id="calc-out" aria-live="polite" for="calc-work calc-exam"></output></div>
-    </div>
-    <div class="calc-line">
-      <label>Цель<select id="calc-goal"></select></label>
-      <output id="calc-min" aria-live="polite"></output>
-    </div>
-    <small id="calc-note" class="muted"></small>
-  </section>
-
   <dialog id="skip-dialog">
     <form method="dialog">
       <h2>Пропущенная пара</h2>

@@ -6,7 +6,6 @@ import { calendarModel } from "../src/models/calendar.js";
 import { storageModel } from "../src/models/storage.js";
 import { taskId } from "../src/models/tasks.js";
 import { tasksPresenter } from "../src/presenters/tasks.js";
-import { calculatorPresenter } from "../src/presenters/calculator.js";
 import { progressPresenter } from "../src/presenters/progress.js";
 import { addDays, isoDate } from "../src/logic.js";
 
@@ -29,48 +28,22 @@ test("модели и презентеры загружаются без бра�
   }
 });
 
-test("калькулятор открывается под предметом, прогноз не меняет средний балл", () => {
-  let actions, fields, output, open, summary, anchor;
-  const calculator = calculatorPresenter({
-    bind(a) { actions = a; }, place(id) { anchor = id; return true; }, close() { anchor = null; },
-    fill(item) { fields = item; }, estimate(data) { output = data; },
-  });
+test("итоги по предметам и средний балл обновляются вместе с ведомостью", () => {
+  let summary;
   const progress = progressPresenter({
-    onSelect() {}, select() {}, show(data) { summary = data.finals[0]; }, onOpen(fn) { open = fn; },
-  }, calculator);
+    onSelect() {}, select() {}, show(data) { summary = data.finals[0]; },
+  });
   const study = {
     getChoosenCourses: { student: { KURS: 2 } },
     getAttestation: [{ NAME_DISC: "Сети", SEMESTR: 3, OCEN: "9" }],
     getProgress: [{ NDISC: "Сети", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "8" }],
   };
   progress.render(study, [], new Date(2027, 0, 12));
-  const id = summary.rows[0].id;
-  open(id);
-  assert.equal(anchor, id);
-  assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 8]);
-  assert.equal(output.result.minimum, 7);
-  actions.calculate(9, 3, 8);
-  assert.equal(output.result.rounded, 5);
   assert.equal(summary.avg, 8);
+  study.getProgress[0].OCENS = "10";
   progress.render(study, [], new Date(2027, 0, 12));
-  assert.equal(anchor, id);
-  assert.equal(output.result.rounded, 5);
-  open(id);
-  assert.equal(anchor, null);
-  open("manual");
-  assert.deepEqual([fields.work, fields.exam], [null, null]);
-  actions.calculate(5, 8, 7);
-  assert.deepEqual(output.result, { raw: 6.8, rounded: 7, minimum: 8 });
-  open(id);
-  assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 7]);
-  calculator.open("commission", { work: 9, exam: 6, weight: 0 });
-  actions.calculate(9, 5, 7);
-  assert.equal(output.result.rounded, 5);
-  open("manual");
-  actions.calculate(9, 5, 7);
-  assert.equal(output.result.rounded, 7);
-  progress.reset();
-  assert.equal(anchor, null);
+  assert.equal(summary.rows[0].final, 10);
+  assert.equal(summary.avg, 10);
 });
 
 test("при переносе пары срок сохраняется один раз и передаётся в синхронизацию", async () => {

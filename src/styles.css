@@ -1042,7 +1042,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .meter-row .ring::before { width: 30px; height: 30px; }
 
 /* Сессия, история оценок и настройки телефона */
-.grade-tools { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.grade-tools { text-align: right; margin-bottom: 8px; }
 #grade-tabs { font-size: 14px; }
 #grade-feed .row-item { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; overflow-wrap: anywhere; }
 #grade-feed .grade-new { color: var(--accent); text-align: right; max-width: 115px; font-size: 14px; }
@@ -1050,24 +1050,8 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .phone-option input { width: 21px; min-height: 21px; accent-color: var(--accent); flex: none; }
 .exam-what { overflow-wrap: anywhere; }
 
-/* Успеваемость и расчёт под выбранным предметом */
+/* Итоги по семестрам */
 .final-heading { margin: 22px 2px 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .final-heading .row-end b { color: var(--accent); font-size: 20px; font-variant-numeric: tabular-nums; }
 .final-heading .row-sub, .final-row .row-sub { display: block; }
-.final-row { grid-template-columns: minmax(0, 1fr) auto auto; cursor: pointer; gap: 12px; }
-.calc-chevron { width: 8px; height: 8px; margin: 0 3px 4px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.final-row[aria-expanded=true] .calc-chevron { transform: rotate(225deg); margin-block: 4px 0; }
-.calc-link { padding: 5px 0 0; color: var(--accent); }
-#calc-panel { padding: 12px 14px; background: var(--surface-2); display: grid; gap: 10px; }
-.grade-tools + #calc-panel { border-radius: var(--radius); margin-bottom: 12px; }
-.calc-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.calc-fields > * { display: grid; text-align: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); min-width: 0; }
-.calc-fields input, #calc-out { min-width: 0; width: 100%; height: 43px; padding: 0; font-size: 20px; font-weight: 700; text-align: center; color: var(--text); border-radius: 12px; }
-.calc-fields input { appearance: textfield; }
-.calc-fields input::-webkit-inner-spin-button { appearance: none; }
-.calc-fields input:disabled { opacity: .4; }
-#calc-out { display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
-.calc-line, .calc-line label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.calc-line select { padding: 6px 8px; font-size: 14px; font-weight: 600; min-width: 0; width: auto; }
-#calc-min { font-weight: 600; font-size: 13px; text-align: right; }
-#calc-note:empty { display: none; }
+.final-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }

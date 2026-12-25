@@ -411,13 +411,3 @@ export function weightedGrade(work, exam, weight = 4) {
   if (exam === null || exam === 1 || weight === 0) return exam;
   return work === null ? null : (work * weight + exam * (10 - weight)) / 10;
 }
-
-export function gradeEstimate(work, exam, goal, weight = 4) {
-  const valid = (n) => Number.isInteger(n) && n >= 1 && n <= 10;
-  if (![0, 3, 4, 5].includes(weight) || !valid(goal) || goal < 4 ||
-      (weight && work !== null && !valid(work)) || (exam !== null && !valid(exam))) return null;
-  const total = (n) => weightedGrade(work, n, weight);
-  const minimum = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => Math.round(total(n)) >= goal) ?? null;
-  const raw = total(exam);
-  return { raw, rounded: raw === null ? null : Math.round(raw), minimum };
-}

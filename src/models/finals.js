@@ -1,5 +1,5 @@
 import { semesterOf } from "../logic.js";
-import { activeTerm, average, controlKind, currentCourses, gradeNumber, gradeStatus, studyResults, subjectKey, weightedGrade } from "../study.js";
+import { activeTerm, average, controlKind, gradeStatus, studyResults, subjectKey, weightedGrade } from "../study.js";
 
 // Успеваемость привязана к дате, текущая аттестация — к номеру семестра.
 // Январь и предшествующий ему декабрь имеют один ключ.
@@ -28,7 +28,7 @@ function isCommission(item) {
   return new Set(earlier.map((a) => +a.date)).size === 2;
 }
 
-function termGrades(session, work, number) {
+function termGrades(session, work) {
   const rows = [];
   const subjects = new Set();
   const bySubject = new Map();
@@ -40,13 +40,12 @@ function termGrades(session, work, number) {
 
   function add(name, kind, item) {
     const key = subjectKey(name);
-    const id = JSON.stringify([number ?? session.key, key, kind]);
     const score = workScore(bySubject.get(key) || [], kind);
     const exam = item?.gradeNum ?? null;
     const weight = item && isCommission(item) ? 0 : 4;
     const raw = weightedGrade(score, exam, weight);
     const final = raw === null ? null : Math.round(raw);
-    const row = { id, name, kind, work: score, exam, weight, final };
+    const row = { name, kind, work: score, exam, weight, final };
     rows.push(row);
     if (item) {
       item.calculation = row;
@@ -81,7 +80,7 @@ export function academicResults(data, now = new Date()) {
   const byTerm = new Map(results.work.filter((w) => w.semester > 0).map((w) => [w.semester, w.items]));
   const finals = [];
   function add(number, session) {
-    const rows = termGrades(session, byTerm.get(number) || [], number);
+    const rows = termGrades(session, byTerm.get(number) || []);
     byTerm.delete(number);
     if (!rows.length) return;
     const scores = rows.map((row) => row.final).filter((score) => score !== null);
@@ -101,19 +100,4 @@ export function academicResults(data, now = new Date()) {
   for (const number of byTerm.keys()) add(number);
   finals.sort((a, b) => (b.number || 0) - (a.number || 0));
   return { ...results, finals };
-}
-
-// Балл из журнала нужен только для прогноза, пока ведомость ещё пуста.
-export function journalExam(data, journals, now, subject) {
-  const term = activeTerm(data, now);
-  const courses = currentCourses(data.getCoursesData, now)
-    .filter((c) => c.semestr === term && subjectKey(c.name) === subjectKey(subject));
-  if (courses.length !== 1) return null;
-  const [course] = courses;
-  const journal = journals.get(course.kdisc);
-  if (!journal || journal.course.year !== course.year || journal.course.semestr !== term) return null;
-  const exam = journal.items.filter((l) => /^экзамен(?:$|[ (])/i.test(l.kind)
-    && semesterOf(new Date(l.date + "T00:00:00")).key === semesterOf(now).key
-    && gradeNumber(l.mark) !== null).at(-1);
-  return gradeNumber(exam?.mark);
 }

@@ -3,7 +3,6 @@ import { calendarModel } from "./models/calendar.js";
 import { journalModel } from "./models/journals.js";
 import { createState, STUDY_METHODS } from "./models/state.js";
 import { storageModel } from "./models/storage.js";
-import { calculatorPresenter } from "./presenters/calculator.js";
 import { attendancePresenter } from "./presenters/attendance.js";
 import { lifecyclePresenter } from "./presenters/lifecycle.js";
 import { navigationPresenter } from "./presenters/navigation.js";
@@ -23,7 +22,6 @@ import { todayPresenter } from "./presenters/today.js";
 import { updatesPresenter } from "./presenters/updates.js";
 import { weeksPresenter } from "./presenters/weeks.js";
 import { roomLoader } from "./rooms.js";
-import { calculatorView } from "./views/calculator.js";
 import { notificationsView } from "./views/notifications.js";
 import { phoneView } from "./views/phone.js";
 import { progressView } from "./views/progress.js";
@@ -82,8 +80,7 @@ const updater = updatesPresenter({
   view: updatesView(() => { go("settings"); scrollToCard("#update-msg"); }, toast),
 });
 
-const calculator = calculatorPresenter(calculatorView());
-const progress = progressPresenter(progressView(ui.animateIn), calculator, state.perf);
+const progress = progressPresenter(progressView(ui.animateIn));
 const study = studyPresenter({ view: studyView, state, store, progress, calendar, go, openExternal, toast });
 const tasks = tasksPresenter({ view: tasksView, state, store, calendar, toast, renderAll });
 const attendance = attendancePresenter({ view: attendanceView, state, store, calendar, toast, renderAll });
