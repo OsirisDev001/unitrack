@@ -32,8 +32,26 @@ private val ICONS = listOf("lilac", "night", "minimal", "mint", "sunset", "lette
 // Иконки из 0.3.0, которых больше нет: их ярлыки остались в манифесте, чтобы выключить их при смене.
 private val OLD_ICONS = listOf("gradient", "ocean", "calendar", "notebook", "pixel", "mono")
 
+@InvokeArg
+class PhoneArgs {
+    lateinit var action: String
+    lateinit var data: String
+    lateinit var dir: String
+}
+
 @TauriPlugin
 class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
+    @Command
+    fun phone(invoke: Invoke) {
+        try {
+            val args = invoke.parseArgs(PhoneArgs::class.java)
+            Phone.apply(activity, args.action, args.data, args.dir)
+            invoke.resolve()
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "Не удалось обновить настройки Android")
+        }
+    }
+
     @Command
     fun install(invoke: Invoke) {
         try {

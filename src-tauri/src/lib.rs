@@ -14,6 +14,11 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 
+mod grades;
+mod grsu;
+#[cfg(target_os = "android")]
+mod android;
+use grsu::Portal;
 mod public;
 mod sync;
 
@@ -56,7 +61,7 @@ struct Credentials {
 }
 
 struct AppState {
-    client: Mutex<reqwest::Client>,
+    client: Mutex<Portal>,
     /// Номер текущей сессии: растёт после каждого успешного входа.
     session: AtomicU64,
     /// Входим строго по одному: параллельные входы с общими cookies ломают друг другу SAML.
@@ -65,12 +70,13 @@ struct AppState {
 }
 
 impl AppState {
-    fn snapshot(&self) -> (reqwest::Client, u64) {
+    fn snapshot(&self) -> (Portal, u64) {
         (self.client.lock().unwrap().clone(), self.session.load(Ordering::SeqCst))
     }
 
-    fn set_client(&self, client: reqwest::Client) {
-        *self.client.lock().unwrap() = client;
+    fn set_client(&self, client: Portal) {
+        let mut current = self.client.lock().unwrap();
+        *current = client;
         self.session.fetch_add(1, Ordering::SeqCst);
     }
 
@@ -95,14 +101,22 @@ impl AppState {
     }
 }
 
-fn new_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .cookie_store(true)
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(30))
-        .user_agent("Mozilla/5.0 (UniTrack)")
-        .build()
-        .expect("не удалось создать HTTP-клиент")
+fn new_client() -> Portal {
+    Portal::new()
+}
+
+// Фоновая задача Android и окно приложения используют одну сессию и один кэш.
+type SharedState = std::sync::Arc<AppState>;
+static SHARED: std::sync::OnceLock<SharedState> = std::sync::OnceLock::new();
+static CACHE_LOCK: Mutex<()> = Mutex::new(());
+static GRADE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+fn shared_state(dir: PathBuf) -> SharedState {
+    SHARED.get_or_init(|| std::sync::Arc::new(AppState {
+        client: Mutex::new(new_client()),
+        session: AtomicU64::new(0),
+        login_lock: tokio::sync::Mutex::new(()),
+        data_dir: dir,
+    })).clone()
 }
 
 /// Понятная ошибка сети с технической причиной в скобках — чтобы по скрину было видно, что именно не так.
@@ -241,7 +255,7 @@ fn parse_forms(html: &str, base: &reqwest::Url) -> Vec<Form> {
 const LOGIN_HOSTS: &[&str] = &["edu.grsu.by", "idp.grsu.by"];
 
 fn is_trusted_login_target(url: &reqwest::Url) -> bool {
-    url.scheme() == "https" && url.host_str().is_some_and(|h| LOGIN_HOSTS.contains(&h))
+    grsu::trusted(url) && url.host_str().is_some_and(|h| LOGIN_HOSTS.contains(&h))
 }
 
 fn is_logged_in_url(url: &reqwest::Url) -> bool {
@@ -250,10 +264,8 @@ fn is_logged_in_url(url: &reqwest::Url) -> bool {
 
 /// Вход: Moodle перенаправляет на единый вход idp.grsu.by (SAML).
 /// Идём по цепочке форм: форма логина -> автоформа с SAMLResponse -> обратно в Moodle.
-async fn moodle_login(client: &reqwest::Client, c: &Credentials) -> Result<(), String> {
-    let resp = client.get(LOGIN_URL).send().await.map_err(net_err)?;
-    let mut url = resp.url().clone();
-    let mut html = resp.text().await.map_err(net_err)?;
+async fn moodle_login(client: &Portal, c: &Credentials) -> Result<(), String> {
+    let (mut url, mut html) = client.send(client.http.get(LOGIN_URL)).await?;
     let mut creds_sent_to: Vec<String> = Vec::new();
 
     for _ in 0..8 {
@@ -294,28 +306,18 @@ async fn moodle_login(client: &reqwest::Client, c: &Credentials) -> Result<(), S
             return Err("Не удалось пройти вход на сайте ГрГУ: страница входа изменилась. Напиши разработчику.".into());
         };
 
-        let resp = client.post(next.0).form(&next.1).send().await.map_err(net_err)?;
-        url = resp.url().clone();
-        html = resp.text().await.map_err(net_err)?;
+        (url, html) = client.send(client.http.post(next.0).form(&next.1)).await?;
     }
     Err("Слишком длинная цепочка входа. Попробуй ещё раз.".into())
 }
 
-async fn api_call(client: &reqwest::Client, method: &str) -> Result<Option<String>, String> {
+async fn api_call(client: &Portal, method: &str) -> Result<Option<String>, String> {
     api_call_form(client, &[("method".into(), method.into()), ("args".into(), "production".into())]).await
 }
 
 /// Запрос к API кабинета с произвольными полями формы (для методов с аргументами).
-async fn api_call_form(client: &reqwest::Client, fields: &[(String, String)]) -> Result<Option<String>, String> {
-    let text = client
-        .post(API_URL)
-        .form(fields)
-        .send()
-        .await
-        .map_err(net_err)?
-        .text()
-        .await
-        .map_err(net_err)?;
+async fn api_call_form(client: &Portal, fields: &[(String, String)]) -> Result<Option<String>, String> {
+    let (_, text) = client.send(client.http.post(API_URL).form(fields)).await?;
 
     // Если сессия протухла, сервер вернёт HTML вместо JSON.
     if serde_json::from_str::<serde_json::Value>(&text).is_ok() {
@@ -329,7 +331,7 @@ async fn api_call_form(client: &reqwest::Client, fields: &[(String, String)]) ->
 
 #[tauri::command]
 async fn login(
-    state: State<'_, AppState>,
+    state: State<'_, SharedState>,
     username: String,
     password: String,
 ) -> Result<(), String> {
@@ -340,40 +342,65 @@ async fn login(
     let client = new_client();
     let _guard = state.login_lock.lock().await;
     moodle_login(&client, &creds).await?;
+    let _cache = CACHE_LOCK.lock().unwrap();
+    if secrets::load(&state.data_dir).is_some_and(|c| c.username != creds.username) {
+        clear_grades(&state);
+    }
     secrets::save(&state.data_dir, &creds)?;
     state.set_client(client);
     Ok(())
 }
 
 #[tauri::command]
-fn saved_username(state: State<'_, AppState>) -> Option<String> {
+fn saved_username(state: State<'_, SharedState>) -> Option<String> {
     secrets::load(&state.data_dir).map(|c| c.username)
 }
 
+fn clear_grades(state: &AppState) {
+    grades::clear(&state.data_dir);
+    for method in grades::SOURCES {
+        let _ = fs::remove_file(state.data_dir.join(format!("cache_{method}.json")));
+    }
+}
+
 #[tauri::command]
-fn logout(state: State<'_, AppState>) {
+async fn logout(state: State<'_, SharedState>) -> Result<(), String> {
+    let _login = state.login_lock.lock().await;
+    let _cache = CACHE_LOCK.lock().unwrap();
+    clear_grades(&state);
     secrets::clear(&state.data_dir);
     public::forget_personal(&state.data_dir);
     state.set_client(new_client());
     for m in ALLOWED_METHODS {
         let _ = fs::remove_file(state.data_dir.join(format!("cache_{m}.json")));
     }
+    Ok(())
 }
 
 /// Личное расписание за неделю из публичного API ГрГУ (пароль туда не уходит, только логин).
 #[tauri::command]
-async fn fetch_week(state: State<'_, AppState>, monday: String, sunday: String) -> Result<String, String> {
+async fn fetch_week(state: State<'_, SharedState>, monday: String, sunday: String) -> Result<String, String> {
     let login = secrets::load(&state.data_dir).ok_or("Нужно войти")?.username;
     public::fetch_week(&state.data_dir, &login, &monday, &sunday).await
 }
 
 #[tauri::command]
-fn cached_week(state: State<'_, AppState>, monday: String) -> Option<String> {
+fn cached_week(state: State<'_, SharedState>, monday: String) -> Option<String> {
     public::cached_week(&state.data_dir, &monday)
 }
 
 /// Иконки приложения на выбор (как в Дискорде).
 const APP_ICONS: &[&str] = &["lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee"];
+
+#[tauri::command]
+async fn phone(app: tauri::AppHandle, state: State<'_, SharedState>, action: String, data: serde_json::Value) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    if matches!(action.as_str(), "setup" | "widget" | "clear") {
+        return android::phone(&app, &action, data, &state.data_dir);
+    }
+    let _ = (app, state, action, data);
+    Err("Только на Android".into())
+}
 
 /// Сменить иконку: на Android — иконку на рабочем столе, на Windows — иконку окна и панели задач.
 #[tauri::command]
@@ -420,7 +447,7 @@ fn set_app_icon(app: tauri::AppHandle, name: String) -> Result<(), String> {
 
 /// Справочник преподавателей с полными ФИО.
 #[tauri::command]
-async fn fetch_teachers(state: State<'_, AppState>) -> Result<String, String> {
+async fn fetch_teachers(state: State<'_, SharedState>) -> Result<String, String> {
     public::teachers(&state.data_dir).await
 }
 
@@ -430,53 +457,72 @@ async fn lookup_student(login: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn fetch_schedule(state: State<'_, AppState>, kind: String, id: String, monday: String, sunday: String) -> Result<String, String> {
+async fn fetch_schedule(state: State<'_, SharedState>, kind: String, id: String, monday: String, sunday: String) -> Result<String, String> {
     let kind = public::Kind::parse(&kind).ok_or("Плохой тип расписания")?;
     public::fetch_schedule(&state.data_dir, kind, &id, &monday, &sunday).await
 }
 
 #[tauri::command]
-fn cached_schedule(state: State<'_, AppState>, kind: String, id: String, monday: String) -> Option<String> {
+fn cached_schedule(state: State<'_, SharedState>, kind: String, id: String, monday: String) -> Option<String> {
     public::cached_schedule(&state.data_dir, public::Kind::parse(&kind)?, &id, &monday)
 }
 
 #[tauri::command]
-async fn fetch_faculties(state: State<'_, AppState>) -> Result<String, String> {
+async fn fetch_faculties(state: State<'_, SharedState>) -> Result<String, String> {
     public::faculties(&state.data_dir).await
 }
 
 #[tauri::command]
-async fn fetch_groups(state: State<'_, AppState>, faculty: String, course: u8) -> Result<String, String> {
+async fn fetch_groups(state: State<'_, SharedState>, faculty: String, course: u8) -> Result<String, String> {
     public::groups(&state.data_dir, &faculty, course).await
 }
 
 #[tauri::command]
-fn cached_teachers(state: State<'_, AppState>) -> Option<String> {
+fn cached_teachers(state: State<'_, SharedState>) -> Option<String> {
     public::cached_teachers(&state.data_dir)
 }
 
 /// Тянет данные с сайта. При протухшей сессии логинится заново и повторяет запрос.
 #[tauri::command]
-async fn fetch_api(state: State<'_, AppState>, method: String) -> Result<String, String> {
-    if !ALLOWED_METHODS.contains(&method.as_str()) {
+async fn fetch_api(app: tauri::AppHandle, state: State<'_, SharedState>, method: String) -> Result<String, String> {
+    let (data, events) = fetch_method(&state, &method).await?;
+    #[cfg(target_os = "android")]
+    if !events.is_empty() {
+        let _ = android::phone(&app, "changes", serde_json::json!(events), &state.data_dir);
+    }
+    let _ = (app, events);
+    Ok(data)
+}
+
+async fn fetch_method(state: &AppState, method: &str) -> Result<(String, Vec<grades::Event>), String> {
+    let is_grade = grades::SOURCES.contains(&method);
+    let _grade = if is_grade { Some(GRADE_LOCK.lock().await) } else { None };
+    if !ALLOWED_METHODS.contains(&method) {
         return Err("Неизвестный метод".into());
     }
     let creds = secrets::load(&state.data_dir).ok_or("Нужно войти")?;
     let (client, seen) = state.snapshot();
 
-    let data = match api_call(&client, &method).await? {
+    let data = match api_call(&client, method).await? {
         Some(d) => d,
         None => {
             state.relogin(&creds, seen).await?;
             let (client, _) = state.snapshot();
-            api_call(&client, &method)
+            api_call(&client, method)
                 .await?
                 .ok_or("Сайт вернул не то, что ожидалось. Попробуй позже.")?
         }
     };
 
+    let _cache = CACHE_LOCK.lock().unwrap();
+    if is_grade && !secrets::load(&state.data_dir).is_some_and(|c| c.username == creds.username) {
+        return Err("Аккаунт изменился".into());
+    }
+    let events = if is_grade {
+        grades::record(&state.data_dir, &creds.username, method, &data)?
+    } else { vec![] };
     let _ = fs::write(state.data_dir.join(format!("cache_{method}.json")), &data);
-    Ok(data)
+    Ok((data,events))
 }
 
 fn perf_file(dir: &std::path::Path, kdisc: &str, semester: u8, year: u16) -> PathBuf {
@@ -487,7 +533,7 @@ fn perf_file(dir: &std::path::Path, kdisc: &str, semester: u8, year: u16) -> Pat
 /// Только чтение. Номер студента — тот же, что в публичном API (ищется по логину).
 #[tauri::command]
 async fn fetch_performance(
-    state: State<'_, AppState>,
+    state: State<'_, SharedState>,
     kdisc: String,
     semester: u8,
     year: u16,
@@ -525,14 +571,14 @@ async fn fetch_performance(
 }
 
 #[tauri::command]
-fn cached_performance(state: State<'_, AppState>, kdisc: String, semester: u8, year: u16) -> Option<String> {
+fn cached_performance(state: State<'_, SharedState>, kdisc: String, semester: u8, year: u16) -> Option<String> {
     kdisc.chars().all(|c| c.is_ascii_digit()).then_some(())?;
     fs::read_to_string(perf_file(&state.data_dir, &kdisc, semester, year)).ok()
 }
 
 /// Последний успешный ответ сайта — чтобы приложение открывалось мгновенно и без сети.
 #[tauri::command]
-fn cached_api(state: State<'_, AppState>, method: String) -> Option<String> {
+fn cached_api(state: State<'_, SharedState>, method: String) -> Option<String> {
     if !ALLOWED_METHODS.contains(&method.as_str()) {
         return None;
     }
@@ -540,7 +586,7 @@ fn cached_api(state: State<'_, AppState>, method: String) -> Option<String> {
 }
 
 #[tauri::command]
-fn load_data(state: State<'_, AppState>, key: String) -> Option<String> {
+fn load_data(state: State<'_, SharedState>, key: String) -> Option<String> {
     if !RE_KEY.is_match(&key) {
         return None;
     }
@@ -548,7 +594,7 @@ fn load_data(state: State<'_, AppState>, key: String) -> Option<String> {
 }
 
 #[tauri::command]
-fn save_data(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+fn save_data(state: State<'_, SharedState>, key: String, value: String) -> Result<(), String> {
     if !RE_KEY.is_match(&key) {
         return Err("Плохой ключ".into());
     }
@@ -561,7 +607,7 @@ fn save_data(state: State<'_, AppState>, key: String, value: String) -> Result<(
 
 /// Что показать в настройках синхронизации: на ноуте — адрес и код, на телефоне — форму подключения.
 #[tauri::command]
-fn sync_info(state: State<'_, AppState>) -> sync::SyncInfo {
+fn sync_info(state: State<'_, SharedState>) -> sync::SyncInfo {
     if cfg!(mobile) {
         sync::SyncInfo { role: "client", ip: None, port: sync::PORT, pin: None }
     } else {
@@ -582,7 +628,7 @@ struct SyncResult {
 
 /// Телефон: найти ноутбук в сети, отправить свои задачи и забрать общий итог.
 #[tauri::command]
-async fn sync_now(state: State<'_, AppState>, last_address: Option<String>, pin: String) -> Result<SyncResult, String> {
+async fn sync_now(state: State<'_, SharedState>, last_address: Option<String>, pin: String) -> Result<SyncResult, String> {
     let (count, address) = sync::sync_auto(&state.data_dir, last_address, &pin).await?;
     Ok(SyncResult { count, address })
 }
@@ -778,17 +824,13 @@ pub fn run() {
                 });
                 sync::start_discovery_responder(sync::DISCOVERY_PORT, sync::PORT);
             }
-            app.manage(AppState {
-                client: Mutex::new(new_client()),
-                session: AtomicU64::new(0),
-                login_lock: tokio::sync::Mutex::new(()),
-                data_dir: dir,
-            });
+            app.manage(shared_state(dir));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             login,
             saved_username,
+            phone,
             logout,
             fetch_api,
             cached_api,

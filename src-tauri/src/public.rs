@@ -13,28 +13,10 @@ static RE_ISO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4})-(\d{2})-
 static RE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{1,12}$").unwrap());
 static RE_LOGIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.\-]{2,64}$").unwrap());
 
-fn client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(30))
-        .user_agent("UniTrack")
-        .build()
-        .expect("не удалось создать HTTP-клиент")
-}
-
 /// GET к фиксированному методу API; ответ обязан быть JSON.
 async fn get(path: &str, query: &[(&str, String)]) -> Result<String, String> {
-    let text = client()
-        .get(format!("{BASE}{path}"))
-        .query(query)
-        .send()
-        .await
-        .map_err(crate::net_err)?
-        .error_for_status()
-        .map_err(|e| format!("api.grsu.by ответил ошибкой {}", e.status().map_or(0, |s| s.as_u16())))?
-        .text()
-        .await
-        .map_err(crate::net_err)?;
+    let client = crate::grsu::Portal::new();
+    let (_,text) = client.send(client.http.get(format!("{BASE}{path}")).query(query)).await?;
     serde_json::from_str::<serde_json::Value>(&text).map_err(|_| "api.grsu.by вернул не то, что ожидалось".to_string())?;
     Ok(text)
 }

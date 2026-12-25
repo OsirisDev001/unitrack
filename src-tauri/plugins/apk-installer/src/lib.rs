@@ -38,6 +38,13 @@ impl<R: Runtime> ApkInstaller<R> {
 }
 
 impl<R: Runtime> ApkInstaller<R> {
+    #[cfg(target_os = "android")]
+    pub fn phone(&self, action: &str, data: &str, dir: &str) -> Result<(), String> {
+        self.handle.run_mobile_plugin::<serde_json::Value>("phone", serde_json::json!({
+            "action": action, "data": data, "dir": dir
+        })).map(|_| ()).map_err(|e| e.to_string())
+    }
+
     /// Сменить иконку приложения на рабочем столе (Android).
     pub fn set_icon(&self, name: &str) -> Result<(), String> {
         #[cfg(target_os = "android")]
