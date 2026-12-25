@@ -93,7 +93,7 @@
         <div id="day-lessons" class="rise"></div>
       </section>
 
-      <!-- Поиск: студент / группа / преподаватель -->
+      <!-- Поиск расписания -->
       <section class="view" data-view="search">
         <header class="view-head">
           <div class="with-back">
@@ -105,10 +105,18 @@
           <button class="seg-btn" data-tab="student">Студент</button>
           <button class="seg-btn" data-tab="group">Группа</button>
           <button class="seg-btn" data-tab="teacher">Преподаватель</button>
+          <button class="seg-btn" data-tab="room">Аудитория</button>
         </div>
         <form class="search-box" id="search-form" autocomplete="off">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input id="search-input" enterkeyhint="search" autocapitalize="off" spellcheck="false" />
+        </form>
+        <form id="room-form" class="hidden" autocomplete="off">
+          <label>Факультет<select id="room-faculty" required></select></label>
+          <label>Аудитория<input id="room-number" placeholder="Например, 410" maxlength="60" required enterkeyhint="search" /></label>
+          <label>Дата<input type="date" id="room-date" required /></label>
+          <button type="submit" class="btn btn-primary">Найти пары</button>
+          <small class="muted">По расписанию дневных групп выбранного факультета</small>
         </form>
         <div id="search-body"></div>
       </section>
@@ -244,7 +252,7 @@
     <div class="sheet" role="dialog" aria-label="Чьё расписание">
       <div class="grab" data-close></div>
       <div id="who-list"></div>
-      <button class="btn sheet-search" type="button" data-sheet-search>Найти студента, группу или преподавателя</button>
+      <button class="btn sheet-search" type="button" data-sheet-search>Поиск студентов, групп, преподавателей и аудиторий</button>
     </div>
   </div>
 

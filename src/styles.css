@@ -443,12 +443,13 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: invert
 .attempts summary { cursor: pointer; color: var(--accent); }
 .retake { color: var(--warn-text); font-variant-numeric: tabular-nums; }
 .retake b + small { color: inherit; }
+.retake-place { grid-column: 2 / -1; margin-top: -6px; }
 @media (max-width: 420px) {
   .progress-tabs { display: flex; }
   .progress-tabs .seg-btn { flex: auto; padding: 9px 4px; }
   .row-item.result-row { gap: 8px; padding: 12px 10px; }
   .result-row .grade { width: 32px; height: 34px; border-radius: 11px; }
-  .retake { max-width: 86px; white-space: normal; }
+  .retake { white-space: normal; font-size: 13px; }
 }
 .doc-frame { width: 100%; min-height: 70vh; border: 0; border-radius: var(--radius); background: #fbf9ff; }
 .hero-num { display: grid; gap: 8px; justify-items: start; background: radial-gradient(500px 240px at 100% 0%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 70%), var(--surface); }
@@ -597,6 +598,19 @@ dialog::backdrop { background: rgba(8, 6, 12, 0.65); backdrop-filter: blur(4px);
 .lesson.cancelled .lesson-meta { opacity: .55; }
 
 .seg-wide { display: flex; width: 100%; } .seg-wide .seg-btn { flex: 1; padding: 8px 6px; }
+@media (max-width: 540px) {
+  #search-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px; }
+}
+#room-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(158px, 1fr); gap: 12px; margin: 10px 0 16px; }
+#room-form > :is(label:first-child, button, small) { grid-column: 1 / -1; }
+#room-form :is(label, select, input) { min-width: 0; }
+#room-form small { text-align: center; }
+.room-slot { display: grid; gap: 5px; padding: 14px 16px; overflow-wrap: anywhere; }
+.room-slot + .room-slot { border-top: 1px solid var(--line); }
+.room-slot.now { background: var(--accent-soft); }
+.room-time { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.room-slot button { justify-self: start; text-align: left; border: 0; padding: 0; background: none; cursor: pointer; color: var(--accent); }
+.room-slot .row-sub { margin: 0; }
 .search-box { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); margin: 6px 0 14px; color: var(--muted); }
 .search-box input { border: 0; background: none; padding: 13px 0; color: var(--text); font: inherit; font-weight: 600; flex: 1; min-width: 0; outline: none; }
 .cat-card, .list-card { padding: 4px 18px; }

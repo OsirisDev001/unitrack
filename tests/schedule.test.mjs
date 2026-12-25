@@ -1,3 +1,4 @@
+import { roomLessons, roomLoader, roomKey } from "../src/rooms.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeSchedule } from "../src/logic.js";
@@ -220,4 +221,55 @@ test("тема следующей пары — из расписанных бе�
   const more = predictLessonNumbers([...lessons, les("2026-11-26", "13:30", "практ. зан.")], new Map([["77", items]]));
   assert.equal(more.get("2026-11-26|13:30").item.n, 3);
   assert.equal(more.get("2026-11-26|13:30").item.topic, "");
+});
+
+
+test("аудитории: точный номер, корпус, общая пара и время её окончания", () => {
+  const today = new Date(2026, 11, 23);
+  assert.equal(roomKey("ауд. 114 (Спортивный зал)"), "114");
+  assert.equal(roomKey("410 А"), "410а");
+  const lesson = L("11:40", "13:05", "Физика", "лек.", "410");
+  const schedules = [
+    { group: "А", days: week({ "2026-12-23": [
+      lesson, { ...lesson, room: "410а" }, { ...lesson, room: "1410" },
+      { ...lesson, address: "Другой корпус" },
+      L("09:00", "10:25", "Логика", "лаб.", "410", "Корпус", "А.1"),
+    ] }) },
+    { group: "Б", days: week({ "2026-12-23": [lesson, lesson], "2026-12-24": [lesson] }) },
+  ];
+  schedules[0].days[0].lessons.push({ ...schedules[0].days[0].lessons[0], forecast: true, title: "Прогноз" });
+  const hits = roomLessons(schedules, today, "ауд. 410", new Date(2026, 11, 23, 11, 40));
+  assert.equal(hits.length, 3);
+  assert.equal(hits[0].status, "past");
+  assert.deepEqual(hits[0].groups, ["А.1"]);
+  assert.deepEqual(hits.find((l) => l.address === lesson.address).groups, ["А", "Б"]);
+  assert.equal(hits.filter((l) => l.status === "now").length, 2);
+  assert.ok(roomLessons(schedules, today, "410", new Date(2026, 11, 23, 13, 5)).every((l) => l.status === "past"));
+});
+
+test("поиск аудиторий повторяет только неудачные запросы, ограничивает параллельность и учитывает отмену", async () => {
+  let calls = 0, active = 0, max = 0;
+  const controller = new AbortController();
+  const raw = JSON.stringify({ days: [] });
+  const load = roomLoader({
+    fetchGroups: async (_, course) => JSON.stringify({ items: [{ id: course, title: "А" + course }] }),
+    fetchSchedule: async (_, id) => {
+      calls++;
+      max = Math.max(max, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      active--;
+      if (calls <= 6 && (id === "1" || id === "2")) throw new Error();
+      return raw;
+    },
+    cachedSchedule: async (_, id) => id === "1" ? raw : null,
+  });
+  const run = (day, cb = () => {}) => load("3", new Date(2026, 11, day), new Map(), controller.signal, cb);
+  const first = await run(21);
+  assert.deepEqual([first.stale, first.incomplete, first.schedules.length], [1, true, 5]);
+  assert.equal(max, 3);
+  assert.equal((await run(23)).incomplete, false);
+  await run(24);
+  assert.equal(calls, 8);
+  await run(28, () => controller.abort());
+  assert.equal(calls, 11);
 });

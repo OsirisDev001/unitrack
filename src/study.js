@@ -1,5 +1,5 @@
 // Разбор ответов раздела «Учёба» (custom-api кабинета edu.grsu.by). Без DOM — тестируется в node.
-import { addDays, parseRuDate, semesterOf } from "./logic.js";
+import { addDays, lessonStatus, parseRuDate, semesterOf } from "./logic.js";
 
 const str = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 
@@ -37,45 +37,9 @@ export function average(nums) {
   return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null;
 }
 
-// ---------- работа за семестр ----------
+// ---------- сессия («Успеваемость», getProgress) ----------
 
-export function normalizeProgress(raw) {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(Boolean)
-    .map((r) => {
-      const date = parseRuDate(r.DOCEN);
-      const grade = str(r.OCENS) || str(r.OCEN_STROKA);
-      return {
-        date,
-        kind: str(r.NPOCEN),
-        subject: str(r.NDISC),
-        grade,
-        gradeNum: gradeNumber(grade),
-        status: gradeStatus(grade),
-        teacher: prettyName(r.FIO_TN),
-        semester: semesterOf(date),
-      };
-    })
-    .filter((x) => x.subject && !Number.isNaN(x.date.getTime()))
-    .sort((a, b) => b.date - a.date);
-}
-
-/** Работа по семестрам, новые сверху, со средним баллом. */
-export function progressBySemester(items) {
-  const map = new Map();
-  for (const it of items) {
-    if (!map.has(it.semester.key)) map.set(it.semester.key, { ...it.semester, items: [] });
-    map.get(it.semester.key).items.push(it);
-  }
-  return [...map.values()]
-    .sort((a, b) => (a.key < b.key ? 1 : -1))
-    .map((g) => ({ ...g, avg: average(g.items.map((i) => i.gradeNum)) }));
-}
-
-// ---------- сессия (аттестация) ----------
-
-function attemptDate(value) {
+function progressDate(value) {
   const ru = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/);
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!ru && !iso) return null;
@@ -85,10 +49,90 @@ function attemptDate(value) {
 }
 
 const resultText = (value) => str(value).replace(/^[-–—]$/, "");
+const normalized = (name) => str(name).toLowerCase().replace(/ё/g, "е");
 
-export function normalizeAttestation(raw, now = new Date()) {
+export function normalizeProgress(raw) {
   if (!Array.isArray(raw)) return [];
+  const items = [];
+  for (const r of raw) {
+    const subject = str(r?.NDISC);
+    const date = progressDate(str(r?.DOCEN));
+    if (!subject || !date) continue;
+    const grade = resultText(r.OCENS) || resultText(r.OCEN_STROKA);
+    items.push({
+      date, subject, grade, kind: str(r.NPOCEN), teacher: prettyName(r.FIO_TN),
+      gradeNum: gradeNumber(grade), status: gradeStatus(grade), semester: semesterOf(date),
+    });
+  }
+  return items.sort((a, b) => b.date - a.date);
+}
+
+/** По одному результату на предмет и вид контроля. Зачёт и экзамен учитываются отдельно. */
+export function progressBySemester(items) {
+  const groups = new Map();
+  for (const it of items) {
+    const key = it.semester.key;
+    if (!groups.has(key)) groups.set(key, { ...it.semester, subjects: new Map() });
+    const { subjects } = groups.get(key);
+    const id = JSON.stringify([normalized(it.subject), normalized(it.kind)]);
+    if (!subjects.has(id)) subjects.set(id, []);
+    subjects.get(id).push(it);
+  }
+  return [...groups.values()].sort((a, b) => b.key.localeCompare(a.key)).map(({ subjects, ...sem }) => {
+    const results = [...subjects.values()].map((attempts) => {
+      attempts.sort((a, b) => b.date - a.date || Number(b.status === "passed") - Number(a.status === "passed"));
+      const last = attempts.find((a) => a.status !== "pending") || attempts[0];
+      return { ...last, attempts };
+    });
+    const passed = results.filter((i) => i.status === "passed").length;
+    const failed = results.filter((i) => i.status === "failed").length;
+    return {
+      ...sem, items: results, passed, failed, pending: results.length - passed - failed,
+      avg: average(results.map((i) => i.gradeNum)),
+    };
+  });
+}
+
+// В расписании предметы могут быть сокращены. Совпадения по части названия недостаточно.
+const subjectKey = (name) => normalized(name).replace(/[^а-яa-z0-9]+/g, " ").trim()
+  .replace(/информационно коммуникационных технологий/g, "икт");
+const controlKind = (kind) => normalized(kind).match(/зачет|экзамен/)?.[0];
+
+/** Только опубликованные пересдачи. Если ведомость ещё пуста, показываем событие без оценки. */
+export function scheduledRetakes(items, days, now = new Date()) {
   const today = addDays(now, 0);
+  const matches = new Map();
+  for (const day of days) {
+    if (day.forecast || day.date < today) continue;
+    for (const l of day.lessons) {
+      if (l.forecast || /конс/i.test(l.type) || lessonStatus(day, l, now) === "past") continue;
+      const marker = /пересдача/i;
+      if (![l.title, l.type, l.label].some((s) => marker.test(s))) continue;
+      const subject = str(l.title.replace(/\[пересдача\]|\(пересдача\)|пересдача/i, ""));
+      const key = subjectKey(subject);
+      if (!key) continue;
+      const kind = controlKind(l.type);
+      const candidates = items.filter((i) => subjectKey(i.subject) === key &&
+        (!kind || !controlKind(i.kind) || controlKind(i.kind) === kind));
+      if (candidates.length > 1 || candidates[0]?.status === "passed") continue;
+      const item = candidates[0];
+      const id = item || JSON.stringify([key, kind]);
+      const start = new Date(day.date).setMinutes(l.startMin);
+      if (!Number.isFinite(start) || !Number.isFinite(l.endMin)) continue;
+      if (matches.has(id) && matches.get(id).start <= start) continue;
+      matches.set(id, {
+        subject, item, start, date: day.date, daysLeft: Math.round((day.date - today) / 864e5),
+        time: l.start, room: l.room, address: l.address,
+      });
+    }
+  }
+  return [...matches.values()].sort((a, b) => a.start - b.start);
+}
+
+// ---------- работа за семестр («Текущая аттестация», getAttestation) ----------
+
+export function normalizeAttestation(raw) {
+  if (!Array.isArray(raw)) return [];
   const map = new Map();
   for (const r of raw) {
     const subject = str(r?.NAME_DISC);
@@ -97,32 +141,22 @@ export function normalizeAttestation(raw, now = new Date()) {
     const attempts = (Array.isArray(r.childs) ? r.childs : [])
       .filter(Boolean)
       .map((c, i) => ({ n: Number(c.NN) || i + 1, date: str(c.DOCEN), result: resultText(c.OCEN) }))
+      .filter((a) => a.result || a.date)
       .sort((a, b) => a.n - b.n);
-    // Итог ведомости главнее отдельных попыток. Пустая следующая попытка не стирает результат.
-    const history = attempts.filter((a) => a.result);
-    const last = history.at(-1);
-    const result = resultText(r.OCEN) || last?.result || "";
-    const status = gradeStatus(result);
-    let retake = null;
-    if (status === "failed") {
-      for (const a of attempts) {
-        if (a.result || a.n <= (last?.n ?? 1)) continue;
-        const date = attemptDate(a.date);
-        if (!date || date < today || (retake && date >= retake.date)) continue;
-        retake = { date, daysLeft: Math.round((date - today) / 864e5) };
-      }
-    }
+    const result = resultText(r.OCEN) || attempts.filter((a) => a.result).at(-1)?.result || "";
     if (!map.has(sem)) map.set(sem, { semester: sem, items: [] });
-    map.get(sem).items.push({
-      subject, kind: str(r.NPOCEN), result, gradeNum: gradeNumber(result), status, attempts, history, retake,
-    });
+    map.get(sem).items.push({ subject, kind: str(r.NPOCEN), result, gradeNum: gradeNumber(result), attempts });
   }
-  return [...map.values()].sort((a, b) => b.semester - a.semester).map((s) => {
-    const passed = s.items.filter((i) => i.status === "passed").length;
-    const failed = s.items.filter((i) => i.status === "failed").length;
-    const avg = average(s.items.map((i) => i.gradeNum));
-    return { ...s, passed, failed, pending: s.items.length - passed - failed, avg };
-  });
+  return [...map.values()].sort((a, b) => b.semester - a.semester)
+    .map((s) => ({ ...s, avg: average(s.items.map((i) => i.gradeNum)) }));
+}
+
+/** Единые источники для карточки и обеих вкладок. */
+export function studyResults(data, now = new Date()) {
+  const sessions = progressBySemester(normalizeProgress(data.getProgress));
+  const current = sessions.find((s) => s.key === semesterOf(now).key);
+  const work = normalizeAttestation(data.getAttestation);
+  return { sessions, current, work };
 }
 
 // ---------- рейтинг ----------

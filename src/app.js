@@ -4,13 +4,14 @@ import {
   pluralHours, pluralPairs, lessonPhase, HALF, BREAK, taskReminders, attendanceSummary,
   normalizeTeachers, mondayOf, addDays, isoDate, buildWeek, weekLessons, forecastWeek, weekLabel, parseIsoDate,
 } from "./logic.js";
+import { roomLoader, roomLessons } from "./rooms.js";
 import { demoBackend } from "./demo.js";
 import {
   groupCatalog, shortGroup, diffWeeks, slotKey, changeText, durationText, whereNow,
   relinkTasks, subjectsWithTypes, occurrences, kindOf, accumulateChanges, isExam, lessonDue, slotLabel, dayTogether, predictLessonNumbers,
 } from "./schedule.js";
 import {
-  normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating, normalizeLibrary, normalizeHostel,
+  studyResults, scheduledRetakes, normalizeRating, normalizeLibrary, normalizeHostel,
   normalizeOrders, normalizeGroups, normalizeProfile, shortFio, initials,
   normalizeCourses, courseUrl, currentSemesterNumber, currentCourses, normalizePerformance,
 } from "./study.js";
@@ -396,6 +397,7 @@ function renderWeekChange() {
   renderToday();
   if (state.view === "windows") renderWindows();
   if (state.view === "tasks") renderTasks();
+  refreshRetakes();
 }
 
 async function refreshWeeks() {
@@ -404,11 +406,12 @@ async function refreshWeeks() {
   state.weekFetched.clear();
   const cur = currentMonday();
   await Promise.all([cur, addDays(cur, 7)].map((m) => loadWeek(m, null)));
-  // Сайт часто выложил расписание на 3–4 недели вперёд (там же зачёты) — берём дальние недели, пока не пойдёт пустая.
-  // Без этого вместо опубликованной недели показывался прогноз-копия текущей.
+  // Между сессией и пересдачей бывает пустая неделя, например на каникулах.
+  let emptyWeeks = 0;
   for (let k = 2; k <= 5; k++) {
     await loadWeek(addDays(cur, 7 * k), null);
-    if (!weekLessons(weekDays(addDays(cur, 7 * k), null, false))) break;
+    emptyWeeks = weekLessons(weekDays(addDays(cur, 7 * k), null, false)) ? 0 : emptyWeeks + 1;
+    if (emptyWeeks >= 2) break;
   }
   if (state.viewing || (state.weekStart && ![+cur, +addDays(cur, 7)].includes(+state.weekStart))) loadWeek(state.weekStart || cur);
   renderWeekChange();
@@ -458,6 +461,7 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function showView(view) {
   const prevView = state.view;
   const apply = () => {
+    if (prevView === "search" && view !== "search") cancelRoomSearch();
     state.view = view;
     const navView = view === "detail" ? "study" : ["search", "windows", "journal"].includes(view) ? "schedule" : view;
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === navView));
@@ -1067,16 +1071,121 @@ document.addEventListener("click", (e) => {
 const SEARCH_ICO = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
 const myProfile = () => normalizeProfile(study("getChoosenCourses"));
 
+const loadRoomWeek = roomLoader(api);
+let roomRequest, roomResult;
+
+function cancelRoomSearch() {
+  if (roomResult?.progress) roomResult = null;
+  roomRequest?.abort();
+  roomRequest = null;
+  $("#room-form button").disabled = false;
+}
+
+function renderRoomSearch() {
+  const faculty = $("#room-faculty");
+  const mine = myProfile()?.faculty?.toLowerCase();
+  faculty.html = '<option value="">Выбери факультет</option>' + state.search.faculties.map((f) =>
+    `<option value="${esc(f.id)}"${mine === f.title.toLowerCase() ? " selected" : ""}>${esc(f.title)}</option>`).join("");
+  if (!$("#room-date").value) $("#room-date").value = isoDate(new Date());
+  if (roomRequest && !roomResult) return;
+  renderRoomResults();
+}
+
+function renderRoomResults() {
+  const body = $("#search-body");
+  if (!roomResult) { body.html = ""; return; }
+  const { date, number, schedules, incomplete, stale } = roomResult;
+  const now = new Date();
+  const today = sameDay(date, now);
+  const onlyNow = today && roomResult.onlyNow;
+  const all = roomLessons(schedules, date, number, now);
+  const lessons = onlyNow ? all.filter((l) => l.status === "now") : all;
+  const toggle = today && all.length && !roomRequest ? `<div class="seg seg-wide" role="group" aria-label="Время занятия">
+    <button class="seg-btn ${onlyNow ? "" : "active"}" data-room-time="all" aria-pressed="${!onlyNow}">Весь день</button>
+    <button class="seg-btn ${onlyNow ? "active" : ""}" data-room-time="now" aria-pressed="${!!onlyNow}">Сейчас</button>
+  </div>` : "";
+  const addresses = new Map();
+  for (const l of lessons) {
+    if (!addresses.has(l.address)) addresses.set(l.address, []);
+    addresses.get(l.address).push(l);
+  }
+  const warnings = [
+    incomplete && "Часть расписаний не загрузилась. Список может быть неполным.",
+    stale && "Есть сохранённые расписания. Данные могли измениться.",
+  ].filter(Boolean);
+  const empty = onlyNow ? "Сейчас в этом расписании пары нет." : warnings.length ? "В доступных данных пар не найдено."
+    : schedules.length ? "На эту дату в расписании факультета пар здесь нет." : "Нет дневных групп для поиска.";
+  const loading = roomRequest ? `<p class="muted small" role="status">Проверяю расписание групп · ${roomResult.progress}</p>` : "";
+  body.html = loading + toggle + warnings.map((msg) => `<p class="warn small">${msg}</p>`).join("") +
+    (!lessons.length ? (loading ? "" : `<div class="empty">${empty}</div>`) : [...addresses].map(([address, slots]) => {
+      const next = sameDay(date, now) && slots.find((l) => l.status === "later");
+      return `<div class="sem-title"><span>${esc(address || "Адрес не указан")}</span><span>ауд. ${esc(slots[0].room)}</span></div>
+        <div class="list">${slots.map((l) => {
+          const teacher = esc(l.teacher || "Преподаватель не указан");
+          const status = l.status === "now" ? '<span class="ok">Сейчас</span>' : l === next ? '<span class="accent">Следующая</span>' : "";
+          return `<article class="room-slot ${l.status}">
+            <div class="room-time">${esc(l.start)}–${esc(l.end)}${status}</div>
+            <div class="row-title">${esc(l.title)}</div>
+            <div class="row-sub">${esc([l.type, ...l.groups].filter(Boolean).join(" · "))}</div>
+            ${state.teachers.has(l.teacherId) ? `<button data-open-teacher="${esc(l.teacherId)}" class="small">${teacher} ›</button>` : `<span class="small">${teacher}</span>`}
+          </article>`;
+        }).join("")}</div>`;
+    }).join(""));
+}
+
+$("#room-form").addEventListener("input", () => {
+  cancelRoomSearch();
+  roomResult = null;
+  $("#search-body").html = "";
+});
+
+$("#room-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const number = $("#room-number").value.trim();
+  const date = parseIsoDate($("#room-date").value);
+  if (!number || roomRequest) return;
+  const body = $("#search-body");
+  roomResult = null;
+  roomRequest = new AbortController();
+  const { signal } = roomRequest;
+  $("#room-form button").disabled = true;
+  body.html = '<div class="empty">Загружаю группы…</div>';
+  try {
+    const result = await loadRoomWeek($("#room-faculty").value, date, state.teachers, signal, (n, total, schedules) => {
+      roomResult = { date, number, schedules, progress: n + " из " + total };
+      renderRoomResults();
+    });
+    if (!signal.aborted) roomResult = { ...result, date, number };
+  } catch {
+    if (!signal.aborted) {
+      roomResult = null;
+      body.html = '<div class="empty">Не удалось загрузить расписание. Попробуй ещё раз.</div>';
+    }
+  } finally {
+    if (!signal.aborted) {
+      cancelRoomSearch();
+      if (roomResult) renderRoomSearch();
+    }
+  }
+});
+
+function refreshRoomStatus() {
+  if (state.view === "search" && state.search.tab === "room" && roomResult) renderRoomResults();
+}
+
 async function loadFaculties() {
   const S = state.search;
-  if (S.faculties || !api.fetchFaculties) return;
+  if (S.faculties || S.loadingFaculties || !api.fetchFaculties) return;
+  S.loadingFaculties = true;
+  S.error = "";
   try {
     S.faculties = (JSON.parse(await api.fetchFaculties()).items || []).filter((f) => f.id !== "1");
     // Свой факультет — сразу раскрыт.
     const mine = myProfile()?.faculty?.toLowerCase();
     const f = mine && S.faculties.find((x) => x.title.toLowerCase() === mine);
-    if (f && !S.openFaculty) openFaculty(f.id);
+    if (S.tab === "group" && f && !S.openFaculty) openFaculty(f.id);
   } catch (e) { S.error = String(e); }
+  S.loadingFaculties = false;
   renderSearch();
 }
 
@@ -1095,6 +1204,17 @@ async function openFaculty(id) {
 function renderSearch() {
   const S = state.search;
   $$("#search-tabs .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === S.tab));
+  const isRoom = S.tab === "room";
+  $("#search-form").classList.toggle("hidden", isRoom);
+  $("#room-form").classList.toggle("hidden", !isRoom || !S.faculties);
+  if ((isRoom || S.tab === "group") && !S.faculties) {
+    $("#search-body").html = S.error
+      ? '<div class="empty">Не удалось загрузить факультеты. <button class="btn" data-retry-faculties>Повторить</button></div>'
+      : '<div class="empty">Загружаю факультеты…</div>';
+    if (!S.error) loadFaculties();
+    return;
+  }
+  if (isRoom) return renderRoomSearch();
   const input = $("#search-input");
   input.placeholder = { student: "Логин, например Ivanov_II_25", group: "Группа, например ЭУ-24", teacher: "Фамилия преподавателя" }[S.tab];
   const body = $("#search-body");
@@ -1125,7 +1245,6 @@ function renderSearch() {
   }
 
   // Группы: факультет → специальность → курс → группа
-  if (!S.faculties) { body.html = `<div class="empty">${esc(S.error || "Загружаю факультеты…")}</div>`; loadFaculties(); return; }
   const myGroup = myProfile()?.group;
   const groupBtn = (g, course) => `<button class="grp-btn ${g.title === myGroup ? "mine" : ""}" data-open-group="${esc(g.id)}" data-title="${esc(g.title)}" data-course="${course}">${esc(g.label)}${g.title === myGroup ? " · моя" : ""}</button>`;
   if (q.length >= 2) {
@@ -1159,6 +1278,8 @@ function renderSearch() {
 $("#search-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tab]");
   if (!b) return;
+  if (state.search.tab === b.dataset.tab) return;
+  cancelRoomSearch();
   state.search.tab = b.dataset.tab;
   state.search.query = "";
   $("#search-input").value = "";
@@ -1183,6 +1304,12 @@ $("#search-form").addEventListener("submit", async (e) => {
 });
 $("#search-body").addEventListener("click", (e) => {
   const S = state.search;
+  if (e.target.closest("[data-retry-faculties]")) { S.error = ""; return renderSearch(); }
+  const time = e.target.closest("[data-room-time]");
+  if (time && roomResult) {
+    roomResult.onlyNow = time.dataset.roomTime === "now";
+    return renderRoomResults();
+  }
   const f = e.target.closest("[data-faculty]");
   if (f) return openFaculty(f.dataset.faculty);
   const sp = e.target.closest("[data-spec]");
@@ -1717,25 +1844,22 @@ const pluralBooks = (n) => { const a = n % 100, b = n % 10; return `${n} ${a > 1
 /** Раздел «Учёба»: крупно — успеваемость; рядом — рейтинг и библиотека; курсы строкой; редкое — списком. */
 function studyHTML(now = new Date()) {
   const parts = [];
-  const sessions = normalizeAttestation(study("getAttestation"), now);
-  const last = sessions[0];
-  if (last) {
-    const chrono = sessions.filter((g) => g.avg !== null).slice(0, 8).reverse();
-    const bars = chrono.map((g) => {
-      const h = Math.max(8, Math.round(((g.avg - 4) / 6) * 100));
-      return `<span class="sx-bar ${g === last ? "now" : ""}"><i style="height:${h}%"></i><span>${g.avg.toFixed(1)}</span></span>`;
-    }).join("");
+  const { sessions, current, work } = studyResults(state.study, now);
+  if (current) {
+    const scores = sessions.filter((g) => g.avg !== null).slice(0, 8).reverse();
+    const bars = scores.map((s) => `<span class="sx-bar ${s === current ? "now" : ""}" title="${esc(s.label)}">
+      <i style="height:${s.avg * 10}%"></i><span>${s.avg.toFixed(1)}</span></span>`).join("");
     parts.push(`<button class="sx-card sx-hero" data-go-detail="progress">
       <span class="sx-k"><span class="ico ico-cap"></span>Успеваемость · Сессия</span>
-      <span class="sx-big"><b>${last.passed} из ${last.items.length}</b><small>сдано · ${semesterLabel(last.semester)}</small></span>
-      <span class="sx-sub">${sessionSummary(last)}</span>
-      ${chrono.length > 1 ? `<span class="sx-bars" aria-label="Средний балл по сессиям">${bars}</span>` : ""}
+      <span class="sx-big"><b>${current.passed} из ${current.items.length}</b><small>сдано · ${esc(current.label)}</small></span>
+      <span class="sx-sub">${sessionSummary(current)}</span>
+      ${scores.length > 1 ? `<span class="sx-bars" aria-label="Средний балл по сессиям">${bars}</span>` : ""}
     </button>`);
-  } else if (normalizeProgress(study("getProgress")).length) {
-    parts.push(`<button class="sx-card sx-hero" data-go-detail="progress" data-work>
+  } else if (sessions.length || work.length || scheduledRetakes([], publishedDays(now), now).length) {
+    parts.push(`<button class="sx-card sx-hero" data-go-detail="progress">
       <span class="sx-k"><span class="ico ico-cap"></span>Успеваемость</span>
-      <span class="sx-row"><b>Работа за семестр</b><i class="sx-go">›</i></span>
-      <small class="sx-sub">Итогов сессии пока нет</small>
+      <span class="sx-row"><b>Результаты по семестрам</b><i class="sx-go">›</i></span>
+      <small class="sx-sub">Итогов текущей сессии пока нет</small>
     </button>`);
   }
   const small = [];
@@ -1806,7 +1930,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-go-detail]");
   if (!t) return;
   state.detail = t.dataset.goDetail;
-  if (state.detail === "progress") state.progressPane = t.hasAttribute("data-work") ? "work" : "session";
+  if (state.detail === "progress") state.progressPane = "session";
   if (state.view === "detail") renderDetail();
   else go("detail");
 });
@@ -1832,53 +1956,76 @@ function gradeHTML(status, num) {
 const examWhen = (n) => (n === 0 ? "сегодня" : n === 1 ? "завтра" : `через ${n} ${n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней"}`);
 
 function retakeHTML(retake) {
-  return `<div class="row-end retake"><small>Пересдача</small>${retake
-    ? `<b>${fmtDay(retake.date, { day: "numeric", month: "short" })}</b><small>${examWhen(retake.daysLeft)}</small>`
-    : '<small>Дата неизвестна</small>'}</div>`;
+  if (!retake) return "";
+  const where = [retake.room && `ауд. ${retake.room}`, retake.address].filter(Boolean).join(", ");
+  return `<div class="row-end retake"><small>Пересдача</small>
+    <b>${fmtDay(retake.date, { day: "numeric", month: "short" })}${retake.time ? " · " + esc(retake.time) : ""}</b>
+    <small>${examWhen(retake.daysLeft)}</small></div>
+    ${where ? `<div class="retake-place muted small">${esc(where)}</div>` : ""}`;
 }
 
-function attestationRow(i) {
-  const { gradeNum, history } = i;
-  const label = gradeNum === null ? i.result || "Нет результата" : i.status === "failed" ? "Не сдано" : "Сдано";
-  const showHistory = history.length > 1 || (history.length === 1 && history[0].result !== i.result);
-  const detail = [i.kind, label, !showHistory && history[0]?.date].filter(Boolean).join(" · ");
+function sessionRow(i, retake) {
+  const result = i.gradeNum === null ? i.grade || "Нет результата" : i.status === "failed" ? "Не сдано" : "Сдано";
+  const info = [i.kind, result, fmtDay(i.date, { day: "numeric", month: "short" }), i.teacher];
   return `<div class="row-item result-row">
-    ${gradeHTML(i.status, gradeNum)}
+    ${gradeHTML(i.status, i.gradeNum)}
     <div><div class="row-title">${esc(i.subject)}</div>
-      <div class="row-sub ${i.status === "failed" ? "danger" : ""}">${esc(detail)}</div>
-      ${showHistory ? `<details class="row-sub attempts"><summary>Попытки (${history.length})</summary>
-        ${history.map((a) => `<div>${esc([a.n + "-я", a.date, a.result].filter(Boolean).join(" · "))}</div>`).join("")}</details>` : ""}
+      <div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div>
+      ${i.attempts.length > 1 ? `<details class="row-sub attempts"><summary>Попытки (${i.attempts.length})</summary>
+        ${i.attempts.map((a) => `<div>${fmtDay(a.date)} · ${esc(a.grade || "Нет результата")}</div>`).join("")}</details>` : ""}
     </div>
-    ${i.status === "failed" ? retakeHTML(i.retake) : ""}
+    ${retakeHTML(retake)}
+  </div>`;
+}
+
+function workRow(i) {
+  const showHistory = i.attempts.length > 1 || (i.attempts.length === 1 && i.attempts[0].result !== i.result);
+  const info = [i.kind, i.gradeNum === null && (i.result || "Нет оценки"), !showHistory && i.attempts[0]?.date];
+  return `<div class="row-item result-row">
+    <div class="grade">${i.gradeNum ?? "·"}</div>
+    <div><div class="row-title">${esc(i.subject)}</div>
+      <div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div>
+      ${showHistory ? `<details class="row-sub attempts"><summary>Записи аттестации</summary>
+        ${i.attempts.map((a) => `<div>${esc([a.n + "-я", a.date, a.result].filter(Boolean).join(" · "))}</div>`).join("")}</details>` : ""}
+    </div>
   </div>`;
 }
 
 function progressHTML(now) {
-  const sessions = normalizeAttestation(study("getAttestation"), now);
-  const work = progressBySemester(normalizeProgress(study("getProgress")));
+  const { sessions, current, work } = studyResults(state.study, now);
+  const retakes = scheduledRetakes(current?.items || [], publishedDays(now), now);
+  const upcoming = retakes.filter((r) => !r.item);
   return `<div class="seg progress-tabs" role="group" aria-label="Успеваемость">
       <button class="seg-btn" data-seg="session">Сессия</button>
       <button class="seg-btn" data-seg="work">Работа за семестр</button>
     </div>
     <div data-pane="session">
-      <p class="muted small">Итоги зачётов и экзаменов из раздела «Аттестация» ГрГУ.</p>
+      <p class="muted small">Зачёты и экзамены из раздела «Успеваемость» ГрГУ.</p>
+      ${upcoming.length ? `<div class="sem-title">Пересдачи в расписании</div>
+        <div class="list">${upcoming.map((r) => `<div class="row-item result-row">
+          <div class="grade">·</div><div class="row-title">${esc(r.subject)}</div>${retakeHTML(r)}
+        </div>`).join("")}</div>` : ""}
+      ${!current && !upcoming.length ? '<p class="muted small">Итогов текущей сессии пока нет.</p>' : ""}
       ${sessions.map((s) => `
-        <div class="sem-title"><span>${semesterLabel(s.semester)}</span><span>Сдано ${s.passed} из ${s.items.length}</span></div>
-        <div class="session-summary muted small">${sessionSummary(s)}</div>
-        <div class="list">${s.items.map(attestationRow).join("")}</div>`).join("") || '<div class="empty">Итогов сессии пока нет.</div>'}
+        <div class="sem-title"><span>${esc(s.label)}</span>
+          ${s === current ? `<span>Сдано ${s.passed} из ${s.items.length}</span>` : ""}
+        </div>
+        ${s === current ? `<div class="session-summary muted small">${sessionSummary(s)}</div>`
+          : s.avg !== null ? `<div class="session-summary muted small">Средний балл ${s.avg.toFixed(2)}</div>` : ""}
+        <div class="list">${s.items.map((i) => sessionRow(i, retakes.find((r) => r.item === i))).join("")}</div>`).join("")}
     </div>
     <div data-pane="work">
-      <p class="muted small">Оценки за работу в семестре. Средний балл здесь считается отдельно от сессии.</p>
+      <p class="muted small">«Текущая аттестация» ГрГУ. Эти оценки не входят в сводку сессии.</p>
       ${work.map((g) => `
-        <div class="sem-title"><span>${esc(g.label)}</span>${g.avg !== null ? `<span>средний <b class="accent">${g.avg.toFixed(2)}</b></span>` : ""}</div>
-        <div class="list">${g.items.map((i) => {
-          const info = [i.kind, i.gradeNum === null && (i.grade || "Нет результата"), fmtDay(i.date, { day: "numeric", month: "short" }), i.teacher];
-          return `<div class="row-item result-row">
-            ${gradeHTML(i.status, i.gradeNum)}
-            <div><div class="row-title">${esc(i.subject)}</div><div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div></div>
-          </div>`;
-        }).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
+        <div class="sem-title"><span>${semesterLabel(g.semester)}</span>${g.avg !== null ? `<span>средний <b class="accent">${g.avg.toFixed(2)}</b></span>` : ""}</div>
+        <div class="list">${g.items.map(workRow).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
     </div>`;
+}
+
+function updateProgress(now) {
+  const body = $("#detail-body");
+  body.html = progressHTML(now);
+  showProgressPane();
 }
 
 function renderDetail(now = new Date()) {
@@ -1903,9 +2050,7 @@ function renderDetail(now = new Date()) {
             </button>`).join("")}</div>
         </details>`).join("")).join("");
   } else if (key === "progress") {
-    body.html = progressHTML(now);
-    showProgressPane();
-    body.dataset.day = isoDate(now);
+    updateProgress(now);
   } else if (key === "rating") {
     const r = normalizeRating(study("getStatistics"));
     body.html = r ? `<div class="card hero-num rise">
@@ -2046,9 +2191,11 @@ async function initUpdates() {
 
 // ---------- зачёты и экзамены ----------
 
+const publishedDays = (now) => [0, 1, 2, 3, 4, 5].flatMap((k) => weekDays(addDays(mondayOf(now), 7 * k), null, false));
+
 /** Зачёты и экзамены на ближайшую неделю из опубликованного расписания (без прогноза) — карточка на «Сегодня». */
 function renderExams(now = new Date()) {
-  const list = [0, 1, 2, 3, 4, 5].flatMap((k) => weekDays(addDays(currentMonday(), 7 * k), null, false))
+  const list = publishedDays(now)
     .flatMap((d) => d.lessons.filter((l) => isExam(l.type) && kindOf(l.type) !== "конс").map((l) => ({ d, l })))
     .filter(({ d, l }) => new Date(`${isoDate(d.date)}T${l.end.padStart(5, "0")}`) > now)
     // Карточка — только за неделю до зачёта: раньше он виден в расписании, а на главной лишь мешал бы.
@@ -2276,15 +2423,15 @@ async function boot() {
   refresh();
 }
 
-function refreshRetakeDay() {
-  if (state.view === "detail" && state.detail === "progress" && $("#detail-body").dataset.day !== isoDate(new Date())) renderDetail();
+function refreshRetakes() {
+  if (state.view === "detail" && state.detail === "progress") updateProgress(new Date());
 }
 
-setInterval(() => { if (!document.hidden) { renderToday(); renderSync(); refreshRetakeDay(); } }, 30_000);
+setInterval(() => { if (!document.hidden) { renderToday(); renderSync(); refreshRetakes(); refreshRoomStatus(); } }, 30_000);
 setInterval(() => { if (!document.hidden && state.username) refresh(); }, 30 * 60_000);
 setInterval(() => { if (!document.hidden) runSync(true); }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refreshRetakeDay();
+  if (!document.hidden) { refreshRetakes(); refreshRoomStatus(); }
   if (!document.hidden) runSync(true);
   if (!document.hidden && state.username && (!state.lastSync || Date.now() - state.lastSync > 15 * 60_000)) refresh();
 });

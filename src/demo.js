@@ -59,6 +59,7 @@ function demoWeek(monday) {
   const days = [];
   for (let i = 0; i < 5; i++) {
     let lessons = WEEK[i];
+    if (ahead === 1 && i === 2) lessons = [L("11:40", "13:05", "Высшая математика [пересдача]", "Зачет (письменно)", "Соколова Е.А.", "410"), ...lessons];
     if (ahead === 3 && i === 4) lessons = [...lessons.slice(0, -1), { ...lessons[lessons.length - 1], title: "Маркетинг", type: "Зачет (в устной форме)" }];
     days.push({ num: String(i + 1), date: iso(new Date(y, m - 1, d0 + i)), count: lessons.length, lessons });
   }
@@ -66,13 +67,23 @@ function demoWeek(monday) {
 }
 
 /** Чужое расписание в демо: друг — сдвинутая версия моей недели, преподаватель — пары с группами. */
-function demoOther(kind, monday) {
+function demoOther(kind, monday, id) {
   const w = demoWeek(monday);
   if (kind === "teacher") {
     w.days = w.days.map((d, i) => ({ ...d, lessons: [
       { ...L("09:00", "10:25", "Веб-технологии", "лаб.", "Зайцев П.Р.", "201", undefined, "2.1"), groups: [{ title: MY_GROUP }] },
       { ...L("11:40", "13:05", "Программирование", "лаб.", "Зайцев П.Р.", "309"), groups: [{ title: "СДП-ПИ-251" }] },
     ].slice(0, i % 2 ? 1 : 2) }));
+  } else if (kind === "group") {
+    const code = String(id).slice(-3);
+    const slots = {
+      101: L("09:00", "10:25", "Маркетинг", "сем. зан.", "Волкова О.П.", "410"),
+      201: L("11:40", "13:05", "Базы данных", "лек.", "Лебедев К.А.", "410"),
+      202: L("11:40", "13:05", "Базы данных", "лек.", "Лебедев К.А.", "410"),
+      301: L("13:30", "14:55", "Философия", "сем. зан.", "Новикова Т.С.", "410"),
+      401: L("15:05", "16:30", "Менеджмент", "лек.", "Фёдорова И.Н.", "410", "К. Маркса, 31"),
+    };
+    w.days = w.days.map((d, i) => ({ ...d, lessons: slots[code] ? [slots[code]] : WEEK[(i + Number(code)) % 5] }));
   } else {
     w.days = w.days.map((d, i) => ({ ...d, lessons: WEEK[(i + 1) % 5].map((l) => ({ ...l })) }));
   }
@@ -176,25 +187,24 @@ const DEMO_STUDY = {
   },
   getChoosenCourses: { student: { FIO_R: "Иванов Иван Иванович", N_ZACH: "2024-0001 ", KURS: "3", N_GRYP: MY_GROUP, NAME_SPEC: "Программная инженерия", N_VOB: "дневная", N_OTDEL: " математики и информатики" } },
   getProgress: [
-    { DOCEN: demoDate(-12), NPOCEN: "Контрольная работа", NDISC: "Высшая математика", OCENS: "7", FIO_TN: "СОКОЛОВА Е.А." },
-    { DOCEN: demoDate(-18), NPOCEN: "Лабораторная работа", NDISC: "Базы данных", OCENS: "9", FIO_TN: "ЛЕБЕДЕВ К.А." },
-    { DOCEN: "20.06.2026", NPOCEN: "Лабораторная работа", NDISC: "Операционные системы", OCENS: "8(восемь)", FIO_TN: "ПЕТРОВ Ю.Г." },
-    { DOCEN: "15.06.2026", NPOCEN: "Устный опрос", NDISC: "Английский язык", OCENS: "9(девять)", FIO_TN: "СИДОРОВА А.С." },
-    { DOCEN: "10.06.2026", NPOCEN: "Практическое занятие", NDISC: "Физическая культура", OCENS: "зачтено", FIO_TN: "ПОПОВ Н.И." },
-    { DOCEN: "20.01.2026", NPOCEN: "Курсовая работа", NDISC: "Алгоритмы и структуры данных", OCENS: "7(семь)", FIO_TN: "КУЗНЕЦОВ А.С." },
-    { DOCEN: "15.01.2026", NPOCEN: "Контрольная работа", NDISC: "Математический анализ", OCENS: "6(шесть)", FIO_TN: "СОКОЛОВА Е.А." },
+    { DOCEN: demoDate(-1), NPOCEN: "Зачёт", NDISC: "Высшая математика", OCENS: "не зачтено", FIO_TN: "СОКОЛОВА Е.А." },
+    { DOCEN: demoDate(-2), NPOCEN: "Экзамен", NDISC: "Базы данных", OCENS: "8", FIO_TN: "ЛЕБЕДЕВ К.А." },
+    { DOCEN: demoDate(-6), NPOCEN: "Экзамен", NDISC: "Базы данных", OCENS: "3", FIO_TN: "ЛЕБЕДЕВ К.А." },
+    { DOCEN: demoDate(-3), NPOCEN: "Зачёт", NDISC: "Физическая культура", OCENS: "зачтено", FIO_TN: "ПОПОВ Н.И." },
+    { DOCEN: "20.06.2026", NPOCEN: "Экзамен", NDISC: "Операционные системы", OCENS: "8(восемь)", FIO_TN: "ПЕТРОВ Ю.Г." },
+    { DOCEN: "15.06.2026", NPOCEN: "Экзамен", NDISC: "Английский язык", OCENS: "9(девять)", FIO_TN: "СИДОРОВА А.С." },
+    { DOCEN: "20.01.2026", NPOCEN: "Экзамен", NDISC: "Алгоритмы и структуры данных", OCENS: "7(семь)", FIO_TN: "КУЗНЕЦОВ А.С." },
+    { DOCEN: "15.01.2026", NPOCEN: "Экзамен", NDISC: "Математический анализ", OCENS: "6(шесть)", FIO_TN: "СОКОЛОВА Е.А." },
   ],
   getAttestation: [
-    { SEMESTR: demoAcad().sem, NAME_DISC: "Высшая математика", NPOCEN: "Зачёт", OCEN: "не зачтено", childs: [
-      { NN: "1", DOCEN: demoDate(-2), OCEN: "не зачтено" }, { NN: "2", DOCEN: demoDate(3), OCEN: "" },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Высшая математика", OCEN: "7", childs: [{ NN: "1", DOCEN: demoDate(-12), OCEN: "7" }] },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Базы данных", OCEN: "9", childs: [
+      { NN: "1", DOCEN: demoDate(-18), OCEN: "6" }, { NN: "2", DOCEN: demoDate(-9), OCEN: "9" },
     ] },
-    { SEMESTR: demoAcad().sem, NAME_DISC: "Базы данных", NPOCEN: "Экзамен", OCEN: "8", childs: [
-      { NN: "1", DOCEN: demoDate(-8), OCEN: "3" }, { NN: "2", DOCEN: demoDate(-1), OCEN: "8" },
-    ] },
-    { SEMESTR: demoAcad().sem, NAME_DISC: "Физическая культура", NPOCEN: "Зачёт", OCEN: "зачтено", childs: [{ NN: "1", DOCEN: demoDate(-4), OCEN: "зачтено" }] },
-    { SEMESTR: demoAcad().sem, NAME_DISC: "Маркетинг", NPOCEN: "Экзамен", OCEN: "", childs: [] },
+    { SEMESTR: demoAcad().sem, NAME_DISC: "Физическая культура", OCEN: "зачтено", childs: [{ NN: "1", DOCEN: demoDate(-4), OCEN: "зачтено" }] },
     { SEMESTR: "4", NAME_DISC: "Операционные системы", OCEN: "4", childs: [{ NN: "1", DOCEN: "01.06.2026", OCEN: "4" }] },
     { SEMESTR: "4", NAME_DISC: "Английский язык", OCEN: "зачтено", childs: [{ NN: "1", DOCEN: "27.05.2026", OCEN: "зачтено" }] },
+    { SEMESTR: "3", NAME_DISC: "Математический анализ", OCEN: "3", childs: [{ NN: "1", DOCEN: "16.12.2025", OCEN: "3" }] },
   ],
   getStatistics: [{ year: "2025/2026", sections: [], general: { total_score: "112", letter: "B", preliminary: "1", place_fac: "0", place_univ: "0" } }],
   getLibrary: { status: 200, data: [
@@ -237,7 +247,7 @@ export function demoBackend() {
       if (!/^[A-Za-z0-9_.-]{2,64}$/.test(login)) throw new Error("Логин выглядит как Ivanov_II_25 — латиница, цифры и _");
       return JSON.stringify({ id: 1, fullname: "Петров Пётр Петрович", studenttype: "Студент", grouptitle: "СДП-ПИ-241", nzach: "", k_sgryp: 2 });
     },
-    fetchSchedule: async (kind, id, monday) => { await wait(400); return JSON.stringify(demoOther(kind, monday)); },
+    fetchSchedule: async (kind, id, monday) => { await wait(kind === "group" ? 60 : 400); return JSON.stringify(demoOther(kind, monday, id)); },
     cachedSchedule: async () => null,
     fetchFaculties: async () => JSON.stringify({ items: [
       { id: "3", title: "Факультет математики и информатики" }, { id: "30", title: "Факультет экономики и управления" }, { id: "4673", title: "Физико-технический факультет" }] }),
