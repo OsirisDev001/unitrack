@@ -35,11 +35,11 @@ export function roomsView() {
         <button class="seg-btn ${onlyNow ? "active" : ""}" data-room-time="now" aria-pressed="${!!onlyNow}">Сейчас</button>
       </div>` : "";
       const warnings = [
-        incomplete && "Часть расписаний не загрузилась. Список может быть неполным.",
-        stale && "Есть сохранённые расписания. Данные могли измениться.",
+        incomplete && "Загружены не все группы.",
+        stale && "Часть данных могла устареть.",
       ].filter(Boolean);
-      const empty = onlyNow ? "Сейчас в этом расписании пары нет." : warnings.length ? "В доступных данных пар не найдено."
-        : schedules.length ? "На эту дату в расписании факультета пар здесь нет." : "Нет дневных групп для поиска.";
+      const empty = onlyNow ? "Сейчас пар по расписанию нет." : warnings.length ? "В доступных данных пар не найдено."
+        : schedules.length ? "На этот день пар по расписанию нет." : "Нет дневных групп для поиска.";
       const loading = progress ? `<p class="muted small" role="status">Проверяю расписание групп · ${progress}</p>` : "";
       body.html = loading + toggle + warnings.map((msg) => `<p class="warn small">${msg}</p>`).join("") +
         (!addresses.size ? (loading ? "" : `<div class="empty">${empty}</div>`) : [...addresses].map(([address, slots]) => {

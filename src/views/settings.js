@@ -3,9 +3,8 @@ const REMIND_HOURS = [18, 19, 20, 21];
 
 export function reminders(visible, on, h) {
   $("#remind-card").classList.toggle("hidden", !visible);
-  $("#remind-name").textContent = on ? `накануне в ${h}:00` : "выключены";
-  $("#remind-grid").html = `<button class="pchip ${on ? "" : "on"}" data-remind="off">Выключены</button>` +
-    REMIND_HOURS.map((x) => `<button class="pchip ${on && h === x ? "on" : ""}" data-remind="${x}">Накануне в ${x}:00</button>`).join("");
+  $("#remind-grid").html = `<button class="pchip ${on ? "" : "on"}" data-remind="off">Выкл.</button>` +
+    REMIND_HOURS.map((x) => `<button class="pchip ${on && h === x ? "on" : ""}" data-remind="${x}">${x}:00</button>`).join("");
 }
 // [id, название, фон, карточка, акцент]; «Как в системе» — тёмная лиловая или светлая вслед за ОС.
 export const THEMES = [
@@ -27,6 +26,7 @@ export const CARD_STYLES = [
   ["soft", "Стандартный"], ["quiet", "Спокойный"], ["dense", "Компактный"], ["frost", "Стекло"],
 ];
 export const APP_ICONS = [
+  ["orbit", "Орбита"], ["ribbon", "Лента"], ["track", "Трек"],
   ["lilac", "Сирень"], ["night", "Ночь"], ["minimal", "Минимал"], ["mint", "Мята"], ["sunset", "Закат"], ["letter", "Буква U"], ["cap", "Выпускник"],
   ["book", "Книга"], ["owl", "Сова"], ["planet", "Планета"], ["rocket", "Ракета"], ["bulb", "Идея"], ["pencil", "Карандаш"], ["coffee", "Кофе"],
 ];
@@ -61,19 +61,19 @@ export function themes(settings) {
     return `<button class="theme-sw ${id === cur ? "on" : ""}" data-theme-id="${id}" aria-pressed="${id === cur}">${dot}<span>${esc(name)}</span></button>`;
   }).join("");
   const curCards = settings.cards || "soft";
-  $("#cards-name").textContent = CARD_STYLES.find((c) => c[0] === curCards)?.[1] || "";
-  $("#cards-grid").html = CARD_STYLES.map(([id, name]) => `<button class="pchip ${id === curCards ? "on" : ""}" data-cards-id="${id}">${esc(name)}</button>`).join("");
+  $("#cards-grid").html = CARD_STYLES.map(([id, name]) => `<button class="pchip ${id === curCards ? "on" : ""}" data-cards-id="${id}" aria-pressed="${id === curCards}">${esc(name)}</button>`).join("");
 }
 
 export function icons(settings) {
   document.documentElement.style.setProperty("--brand-icon", `url("icons/${settings.icon || "lilac"}.svg")`);
   const cur = settings.icon || "lilac";
+  $("#icon-current").src = `icons/${cur}.svg`;
   $("#icon-name").textContent = APP_ICONS.find((i) => i[0] === cur)?.[1] || "";
   $("#icon-grid").html = APP_ICONS.map(([id, name]) => `<button class="icon-sw ${id === cur ? "on" : ""}" data-icon-id="${id}" aria-pressed="${id === cur}">
     <img src="icons/${id}.svg" alt="" loading="lazy"><span>${esc(name)}</span></button>`).join("");
   $("#icon-note").textContent = /Android/i.test(navigator.userAgent)
-    ? "Иконка на рабочем столе сменится через пару секунд. На некоторых телефонах ярлык придётся вынести на экран заново."
-    : "На Windows меняется иконка окна и панели задач, пока приложение открыто. Ярлык в «Пуске» остаётся прежним.";
+    ? "После смены значка может понадобиться заново добавить ярлык."
+    : "В Windows меняется значок окна и панели задач.";
 }
 
 export function bind(actions) {

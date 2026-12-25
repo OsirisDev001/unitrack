@@ -130,9 +130,9 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
   // пары сегодня
   $("#today-lessons").html = today?.lessons.length
     ? today.lessons.map((l) => lessonHTML(today, l, now)).join("")
-    : `<div class="empty">Сегодня пар нет${now.getDay() === 0 ? " — воскресенье" : ""}.</div>`;
+    : `<div class="empty">Сегодня пар нет</div>`;
 
   $("#today-tasks").html = hot.length || books.length
     ? hot.map((t) => taskHTML(t, now)).join("") + books.map(bookDueHTML).join("")
-    : `<div class="empty">Ничего не горит на неделе. <button class="link" id="today-add">Добавить задачу</button></div>`;
+    : `<div class="empty">Нет срочных задач. <button class="link" id="today-add">Добавить задачу</button></div>`;
 }

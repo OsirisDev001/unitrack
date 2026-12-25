@@ -51,7 +51,7 @@ export function status(state) {
   const banner = $("#banner");
   banner.classList.toggle("hidden", !state.syncError);
   const last = state.lastSync ? " Последнее обновление " + new Date(state.lastSync).toLocaleString("ru-RU", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) + "." : "";
-  banner.html = state.syncError ? `${esc(state.syncError)} Данные могут устареть.${esc(last)}
+  banner.html = state.syncError ? `${esc(state.syncError)} Данные могли устареть.${esc(last)}
     <button class="link" data-retry ${state.syncing ? "disabled" : ""}>${state.syncing ? "Обновляю…" : "Повторить"}</button>` : "";
 }
 

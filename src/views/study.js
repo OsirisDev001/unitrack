@@ -74,9 +74,9 @@ export function show(data) {
            <div><dt>Факультет</dt><dd>${esc(p.faculty)}</dd></div>
          </dl>
        </details>`
-    : `<div class="avatar">?</div><div class="profile-main"><div class="profile-name">${esc(username || "")}</div><div class="muted small">Данные профиля появятся после обновления</div></div>`;
+    : `<div class="avatar">?</div><div class="profile-main"><div class="profile-name">${esc(username || "")}</div><div class="muted small">Профиль не загружен</div></div>`;
 
-  $("#study-tiles").html = studyHTML(data) || `<div class="empty">Разделы появятся после первого обновления данных.</div>`;
+  $("#study-tiles").html = studyHTML(data) || `<div class="empty">Нет данных об учёбе</div>`;
 }
 
 export function bind(actions) {
@@ -94,8 +94,7 @@ export function detail(key, { courses, sem, r, books, h, orders, groups, p: me }
   $("#detail-title").textContent = titles[key] || "";
 
   if (key === "courses") {
-    body.html = `<p class="muted small">Материалы предметов на образовательной платформе. Открываются в браузере.</p>` +
-      courses.map((k) => k.semesters.map((g) => `
+    body.html = courses.map((k) => k.semesters.map((g) => `
         <details class="sem-block" ${g.semester === sem ? "open" : ""}>
           <summary class="sem-title"><span>${g.semester} семестр · ${k.kurs} курс${g.semester === sem ? ' <i class="now-badge">сейчас</i>' : ""}</span><span>${g.items.length}</span></summary>
           <div class="list">${g.items.map((c) => `

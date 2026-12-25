@@ -1,0 +1,14 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="bg" x2=".6" y2="1"><stop stop-color="#382d61"/><stop offset="1" stop-color="#15132d"/></linearGradient>
+ <linearGradient id="u" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#f8f6ff"/><stop offset=".76" stop-color="#b6a4ff"/><stop offset="1" stop-color="#8861fa"/></linearGradient>
+ <linearGradient id="rim"><stop stop-color="#9886ff"/><stop offset="1" stop-color="#b5f6ff"/></linearGradient>
+</defs>
+<rect width="256" height="256" rx="60" fill="url(#bg)"/>
+<ellipse cx="128" cy="134" rx="105" ry="28" transform="rotate(-23 128 134)" fill="none" stroke="#8475cf" stroke-width="7"/>
+<path d="M75 61V128a53 53 0 0 0 106 0V61" transform="translate(21 0) skewX(-9)" fill="none" stroke="#211c3e" stroke-width="50"/>
+<path d="M75 61V128a53 53 0 0 0 106 0V61" transform="translate(21 0) skewX(-9)" fill="none" stroke="url(#u)" stroke-width="39"/>
+<path d="M49 190C97 190 185 144 208 119" stroke="#211b3c" stroke-width="19" fill="none"/>
+<path d="M30 166C21 217 183 142 208 112L216 115C184 157 6 228 30 166" fill="url(#rim)"/>
+<circle cx="211" cy="112" r="13" fill="#abf4fc"/>
+</svg>

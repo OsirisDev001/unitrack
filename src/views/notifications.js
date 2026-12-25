@@ -24,8 +24,9 @@ export function notificationsView(showSettings, openSettings) {
           <div class="row-sub">${esc(source)}</div><div class="row-title">${esc(e.subject)}</div>
           <div class="row-sub">${stamp(e.time)}</div></div>
           <b class="grade-new">${e.old ? `<span class="muted">${esc(e.old)} → </span>` : ""}${esc(e.grade)}</b></div>`;
-      }).join("")}</div>` : '<div class="empty">Новых оценок пока нет. Здесь появятся изменения после первой проверки.</div>';
-      $("#grade-checked").textContent = [["getAttestation","Семестр проверен"],["getProgress","Сессия проверена"]]
+      }).join("")}</div>` : '<div class="empty">Новых оценок нет</div>';
+      const both = checked.getAttestation && checked.getProgress && stamp(checked.getAttestation) === stamp(checked.getProgress);
+      $("#grade-checked").textContent = both ? "Проверено " + stamp(checked.getProgress) : [["getAttestation","Семестр проверен"],["getProgress","Сессия проверена"]]
         .filter(([k]) => checked[k]).map(([k,label]) => label + " " + stamp(checked[k])).join(" · ");
     },
   };

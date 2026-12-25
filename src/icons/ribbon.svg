@@ -1,0 +1,13 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="night" x2=".5" y2="1"><stop stop-color="#26223d"/><stop offset="1" stop-color="#100f1c"/></linearGradient>
+ <linearGradient id="back" x2=".36" y2="1"><stop stop-color="#c1b4ff"/><stop offset=".56" stop-color="#9576ff"/><stop offset="1" stop-color="#5540ca"/></linearGradient>
+ <linearGradient id="fold" x1=".7" y1=".04" x2=".1" y2=".92"><stop stop-color="#f4f1ff"/><stop offset=".54" stop-color="#c6baff"/><stop offset="1" stop-color="#917af5"/></linearGradient>
+</defs>
+<rect width="256" height="256" rx="60" fill="url(#night)"/>
+<g transform="translate(24 0) skewX(-11)">
+ <path d="M55 103Q55 92 64 86L100 61V139Q100 163 128 163H165L156 198Q144 205 121 205C78 205 55 180 55 142Z" fill="url(#back)"/>
+ <path d="M55 103Q55 92 64 86L100 61V114L55 145Z" fill="#e4dcff" fill-opacity=".29"/>
+ <path d="M155 81Q155 71 165 65L201 41V135Q201 205 124 205Q85 205 67 179C99 191 155 177 155 133Z" fill="url(#fold)"/>
+ <path d="M155 81Q155 71 165 65L201 41V95L155 127Z" fill="white" fill-opacity=".32"/>
+</g></svg>

@@ -64,7 +64,7 @@ export function show({ s, sem, groups, settings, username }) {
       <div class="skip-row pend-row ${x.ask ? "ask" : ""}">
         <span>${fmtDay(parseIsoDate(x.date), { day: "numeric", month: "short", weekday: "short" })} · ${esc(x.start)}</span>
         <span class="pend-subj">${esc(x.subject)}</span>
-        ${x.ask ? `<span class="pend-ask">На портале за этот день появилось ${pluralHours(x.portal)}. Это она?
+        ${x.ask ? `<span class="pend-ask">На портале за этот день появилось ${pluralHours(x.portal)}. Это та же пара?
             <span class="pend-acts">
               <button class="pchip on" data-pend-act="same" data-pend-id="${esc(x.id)}">Да, убрать</button>
               <button class="pchip" data-pend-act="other" data-portal="${x.portal}" data-pend-id="${esc(x.id)}">Нет, другая пара</button>
@@ -73,8 +73,7 @@ export function show({ s, sem, groups, settings, username }) {
           <button class="pchip ${x.excused ? "on" : ""}" data-pend-act="excused" data-pend-id="${esc(x.id)}">уваж.</button>
           <button class="icon-btn sm" data-pend-act="remove" data-pend-id="${esc(x.id)}" aria-label="Удалить">×</button>
         </span>`}
-      </div>`).join("")}</div>
-    <p class="muted small pend-hint">Когда деканат внесёт пропуск за этот день, спрошу, та ли это пара, — и уберу запись.</p>` : "";
+      </div>`).join("")}</div>` : "";
   $("#skips-list").html = pendHTML + (groups.length
     ? groups.map((g) => {
         const gs = g.stats;
@@ -86,7 +85,7 @@ export function show({ s, sem, groups, settings, username }) {
               <span class="skip-reason ${x.unexcused ? "plain" : "good"}">${esc(x.unexcused ? "без уважительной" : x.reason || "по заявлению")}</span>
             </div>`).join("")}</div>`;
       }).join("")
-    : pend.length ? "" : `<div class="empty">Пропусков нет — или данные ещё не загрузились.</div>`);
+    : pend.length ? "" : `<div class="empty">Нет записей о пропусках</div>`);
 
   $("#limit-input").value = settings.limit || "";
   $("#month-limit-input").value = settings.monthLimit || "";

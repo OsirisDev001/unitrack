@@ -36,7 +36,7 @@ export function show({ now, groups, quick, urgent }) {
     const items = k === "done" ? groups[k].slice(0, 15) : groups[k];
     return `<section class="bucket ${k}"><h3>${title} · ${groups[k].length}</h3>${items.map((t) => taskHTML(t, now)).join("")}</section>`;
   }).join("");
-  $("#task-list").html = html || `<div class="empty">Задач пока нет. Добавь первую — лабу, курсач или зачёт.</div>`;
+  $("#task-list").html = html || `<div class="empty">Задач пока нет</div>`;
   $("#quick-chips").html = quick.map(({ subject, lesson: o }) => {
     // Чип называет вид пары («к след. практике») и привязывает задачу именно к нему — чтобы домашка к практике не уехала на лекцию.
     return o ? `<button class="pchip" data-quick-subj="${esc(subject)}" data-quick-type="${esc(o.type)}" title="Добавить к этой паре">к ${esc(typeWords(o.type)[1].replace(/^Следующе(й|му) /, "след. "))}: ${esc(shortSubject(subject))}<small>${esc(slotLabel(o.date, o.start))}</small></button>` : "";
@@ -88,7 +88,7 @@ export function form({ now, draft, shown, subs, known, rest, shownKinds, canWait
   const optHTML = (key, title, line, note, pre) => `<button type="button" class="opt ${draft.when === key ? "on" : ""}" data-when="${key}"><b>${title}</b>${line ? `<span>${line}</span>` : ""}${note ? `<em class="${pre ? "pre" : ""}">${note}</em>` : ""}</button>`;
   const fmtO = (o) => `${esc(fmtDay(parseIsoDate(o.date), { weekday: "short", day: "numeric", month: "short" }))} · ${esc(o.start)}${o.room ? ` · ауд. ${esc(o.room)}` : ""}`;
   $("#t-when").html = draft.occ.map((o, i) => optHTML(i, whenLabels(draft.type)[i], fmtO(o), o.forecast ? "предварительно" : esc(relativeDue(lessonDue(o), now)), o.forecast)).join("") +
-    (canWait ? optHTML("wait", whenLabels(draft.type)[0], "пока нет в расписании", "срок появится сам") : "") +
+    (canWait ? optHTML("wait", whenLabels(draft.type)[0], "пока нет в расписании", "") : "") +
     (draft.when === "keep" ? optHTML("keep", "Как было", `${esc(slotLabel(draft.keep.date, draft.keep.start))}`, "") : "") +
     optHTML("custom", "Своя дата…", "", "") + optHTML("none", "Без срока", "", "");
   $("#t-due").classList.toggle("hidden", draft.when !== "custom");

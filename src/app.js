@@ -81,7 +81,7 @@ const updater = updatesPresenter({
 });
 
 const progress = progressPresenter(progressView(ui.animateIn));
-const study = studyPresenter({ view: studyView, state, store, progress, calendar, go, openExternal, toast });
+const study = studyPresenter({ view: studyView, state, store, progress, calendar, go, openExternal });
 const tasks = tasksPresenter({ view: tasksView, state, store, calendar, toast, renderAll });
 const attendance = attendancePresenter({ view: attendanceView, state, store, calendar, toast, renderAll });
 const today = todayPresenter({ view: todayView, state, store, calendar, journals, tasks, device });

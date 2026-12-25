@@ -10,7 +10,7 @@ export function sessionSummary(s) {
   return [
     s.failed && `<span class="danger">Не сдано ${s.failed}</span>`,
     s.pending && `Без итога ${s.pending}`,
-    s.finals?.counted && `Средний итог ${decimal(s.finals.avg)}`,
+    s.finals?.counted && `Средний балл ${decimal(s.finals.avg)}`,
   ].filter(Boolean).join(" · ") || "Всё сдано";
 }
 
@@ -87,7 +87,6 @@ function progressHTML({ sessions, current, work, finals, retakes, upcoming }) {
       <button class="link" data-go="notifications">История оценок ›</button>
     </div>
     <div data-pane="session">
-      <p class="muted small">Зачёты и баллы за ответ из «Успеваемости» ГрГУ. Расчёт с учётом семестра — в «Итогах».</p>
       ${upcoming.length ? `<div class="sem-title">Пересдачи в расписании</div>
         <div class="list">${upcoming.map((r) => `<div class="row-item result-row">
           <div class="grade">·</div><div class="row-title">${esc(r.subject)}</div>${retakeHTML(r)}
@@ -102,15 +101,14 @@ function progressHTML({ sessions, current, work, finals, retakes, upcoming }) {
         <div class="list">${s.items.map((i) => sessionRow(i, retakes.find((r) => r.item === i))).join("")}</div>`).join("")}
     </div>
     <div data-pane="work">
-      <p class="muted small">Работа за семестр из раздела «Текущая аттестация» ГрГУ.</p>
       ${work.map((g) => `
         <div class="sem-title"><span>${semesterLabel(g.semester)}</span>${g.avg !== null ? `<span>средний <b class="accent">${decimal(g.avg)}</b></span>` : ""}</div>
         <div class="list">${g.items.map(workRow).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
     </div>
     <div data-pane="finals">
-      <p class="muted small">Семестр 40% · ответ 60%.</p>
+      <p class="muted small">Семестр 40% · ответ 60%</p>
       ${finals.map(finalTerm).join("") || '<div class="empty">Баллов для расчёта пока нет.</div>'}
-      ${finals.length ? '<p class="muted small">Средний балл рассчитан по округлённым итогам экзаменов и дифзачётов. Прочерк означает, что данных пока не хватает.</p>' : ""}
+      ${finals.length ? '<details class="muted small"><summary>Как считается средний балл</summary>Учитываются округлённые итоги экзаменов и дифзачётов.</details>' : ""}
     </div>`;
 }
 

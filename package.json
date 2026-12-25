@@ -9,7 +9,7 @@
     "build": "tauri build",
     "android:init": "tauri android init",
     "android:build": "tauri android build --apk --target aarch64",
-    "test": "node --test tests/logic.test.mjs tests/study.test.mjs tests/schedule.test.mjs tests/presenters.test.mjs tests/mvp.test.mjs"
+    "test": "node --test tests/logic.test.mjs tests/study.test.mjs tests/schedule.test.mjs tests/presenters.test.mjs tests/mvp.test.mjs tests/sync.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

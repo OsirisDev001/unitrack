@@ -70,7 +70,6 @@ export function settingsPresenter({ view, api, phone, device, store, settings, t
     try {
       await api.setAppIcon?.(id);
       await saveSettings();
-      toast("Иконка сменена");
     } catch (error) {
       settings.icon = prev;
       view.icons(settings);

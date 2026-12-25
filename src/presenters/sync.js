@@ -1,5 +1,5 @@
 export function syncPresenter({ api, view, store, renderAll, scheduleReminders, toast }) {
-  const sync = { role: null, cfg: {}, timer: null, busy: false };
+  const sync = { role: null, cfg: {}, timer: null, busy: false, editing: false, status: "" };
 
   function scheduleSync() {
     if (sync.role !== "client" || !sync.cfg.pin) return;
@@ -7,35 +7,51 @@ export function syncPresenter({ api, view, store, renderAll, scheduleReminders, 
     sync.timer = setTimeout(() => runSync(true), 1500);
   }
 
-  async function runSync(silent) {
-    if (sync.role !== "client" || !sync.cfg.pin || sync.busy) return;
+  async function runSync(silent, pin = sync.cfg.pin) {
+    if (sync.role !== "client" || !pin || sync.busy || (silent && sync.editing)) return;
     sync.busy = true;
-    if (!silent) view.message("Ищу ноутбук в сети…");
+    sync.status = silent ? "" : "Ищу ноутбук…";
+    view.show(sync);
     try {
-      const res = await api.syncNow(sync.cfg.addr || null, sync.cfg.pin);
+      const addr = pin === sync.cfg.pin ? sync.cfg.addr : null;
+      const res = await api.syncNow(addr || null, pin);
+      const next = { pin, addr: res.address, last: Date.now() };
+      // Меняем привязку только после ответа ноутбука и успешной записи на диск.
+      try {
+        await api.save("sync", JSON.stringify(next));
+        sync.cfg = next;
+        sync.status = "";
+        sync.editing = false;
+      } catch {
+        sync.status = "Данные обновлены, но сохранить привязку не удалось.";
+      }
       await store.reloadShared();
       scheduleReminders();
-      Object.assign(sync.cfg, { addr: res.address, last: Date.now() });
-      api.save("sync", JSON.stringify(sync.cfg));
-      view.message(`Синхронизировано: ${res.count} задач. Последний раз — ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}.`);
-      if (!silent) toast("Задачи синхронизированы");
       renderAll();
     } catch (err) {
-      if (!silent) view.message(String(err));
+      sync.status = silent ? "Не удалось связаться с ноутбуком." : String(err);
     } finally {
       sync.busy = false;
       view.show(sync);
     }
   }
 
-  view.bind((pin) => {
-    sync.cfg.pin = pin;
-    api.save("sync", JSON.stringify(sync.cfg));
-    runSync(false);
+  view.bind({
+    submit: (pin) => runSync(false, pin),
+    edit(value) {
+      if (sync.busy) return;
+      sync.editing = value;
+      sync.status = "";
+      view.show(sync);
+      if (!value) scheduleSync();
+    },
   });
 
   async function initSync() {
-    try { sync.cfg = JSON.parse((await api.load("sync")) || "{}"); } catch { sync.cfg = {}; }
+    try {
+      const saved = JSON.parse(await api.load("sync") || "{}");
+      if (/^[0-9]{6}$/.test(saved?.pin)) sync.cfg = saved;
+    } catch { sync.status = "Не удалось прочитать настройки синхронизации."; }
     try {
       sync.info = await api.syncInfo();
       sync.role = sync.info.role;

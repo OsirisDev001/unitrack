@@ -23,11 +23,11 @@ export function updatesPresenter({ api, view, openRelease, android }) {
     if (!release.asset) return openRelease(release.page);
     busy = true;
     view.busy(true);
-    view.message(android ? "Подготавливаю APK. Если Android запросит разрешение, вернись после выбора."
-      : "Скачиваю установщик. Приложение перезапустится само.");
+    view.message(android ? "Загрузка обновления…"
+      : "После загрузки UniTrack перезапустится.");
     try {
       await api.installUpdate(release.asset);
-      if (android) view.message("Подтверди установку в окне Android. Если закрыл его, нажми «Обновить» ещё раз.");
+      if (android) view.message("Подтверди установку в Android.");
     } catch (error) {
       view.message(String(error));
       view.fallback();

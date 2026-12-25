@@ -43,7 +43,7 @@ export function attendancePresenter({ state, store, calendar, view, toast, rende
       if (!m) return;
       if (data.pendAct === "excused") m.excused = !m.excused;
       else if (data.pendAct === "other") m.other = Number(data.portal) || 0; // на портале другая пара — моя запись остаётся
-      else { m.deleted = true; toast(data.pendAct === "same" ? "Убрал: пропуск уже на портале" : "Запись удалена"); }
+      else { m.deleted = true; toast(data.pendAct === "same" ? "Пропуск уже на портале" : "Запись удалена"); }
       touch(m);
       saveSkipMarks();
       renderAll();

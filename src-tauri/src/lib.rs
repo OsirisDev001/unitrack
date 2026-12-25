@@ -390,7 +390,7 @@ fn cached_week(state: State<'_, SharedState>, monday: String) -> Option<String> 
 }
 
 /// Иконки приложения на выбор (как в Дискорде).
-const APP_ICONS: &[&str] = &["lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee"];
+const APP_ICONS: &[&str] = &["lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee", "orbit", "ribbon", "track"];
 
 #[tauri::command]
 async fn phone(app: tauri::AppHandle, state: State<'_, SharedState>, action: String, data: serde_json::Value) -> Result<(), String> {
@@ -430,6 +430,9 @@ fn set_app_icon(app: tauri::AppHandle, name: String) -> Result<(), String> {
             "bulb" => include_bytes!("../icons/alt/bulb.png"),
             "pencil" => include_bytes!("../icons/alt/pencil.png"),
             "coffee" => include_bytes!("../icons/alt/coffee.png"),
+            "orbit" => include_bytes!("../icons/alt/orbit.png"),
+            "ribbon" => include_bytes!("../icons/alt/ribbon.png"),
+            "track" => include_bytes!("../icons/alt/track.png"),
             _ => return Err("Нет такой иконки".into()),
         };
         let img = tauri::image::Image::from_bytes(bytes).map_err(|e| e.to_string())?;

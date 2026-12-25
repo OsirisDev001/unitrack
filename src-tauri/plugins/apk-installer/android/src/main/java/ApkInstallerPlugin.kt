@@ -32,7 +32,7 @@ class IconArgs {
     lateinit var name: String
 }
 
-private val ICONS = listOf("lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee")
+private val ICONS = listOf("lilac", "night", "minimal", "mint", "sunset", "letter", "cap", "book", "owl", "planet", "rocket", "bulb", "pencil", "coffee", "orbit", "ribbon", "track")
 // Иконки из 0.3.0, которых больше нет: их ярлыки остались в манифесте, чтобы выключить их при смене.
 private val OLD_ICONS = listOf("gradient", "ocean", "calendar", "notebook", "pixel", "mono")
 

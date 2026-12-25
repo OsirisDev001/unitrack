@@ -38,7 +38,7 @@ export function show({ now, cur, monday, forecast, changes, changedDates, shown,
     </button>`).join("");
   $("#day-lessons").html = loading
     ? `<div class="empty">Загружаю неделю…</div>`
-    : (day.forecast ? `<div class="pre-note">Предварительно: сайт ещё не выложил эту неделю, показана копия текущей.</div>` : "") +
+    : (day.forecast ? `<div class="pre-note">Прогноз по текущей неделе</div>` : "") +
       (day.lessons.length || changes.some((c) => c.before && c.before.date === isoDate(day.date))
         ? dayLessonsHTML(day, now, changes, mine)
         : `<div class="empty">В этот день пар нет.</div>`);
@@ -50,8 +50,7 @@ export function who({ now, v, favs, group, favorite, t, w }) {
   const kindName = { student: "студент", group: "группа", teacher: "преподаватель" };
   $("#who-list").html = `<button class="who-row ${!v ? "on" : ""}" data-who="me"><span class="who-dot me"></span><span><b>Моё расписание</b><small>${esc(group ? shortGroup(group) : "")}</small></span>${!v ? "<i>✓</i>" : ""}</button>` +
     favs.map((f) => `<button class="who-row ${v && favId(v) === f.id ? "on" : ""}" data-who="${esc(f.id)}"><span class="who-dot ${f.kind}"></span><span><b>${esc(f.title)}</b><small>${esc(kindName[f.kind] || "")}</small></span>${v && favId(v) === f.id ? "<i>✓</i>" : ""}</button>`).join("") +
-    (v && !favorite ? `<button class="who-row on" data-who="current"><span class="who-dot ${v.kind}"></span><span><b>${esc(v.title)}</b><small>открыто сейчас, не в избранном</small></span><i>✓</i></button>` : "") +
-    (!favs.length ? `<p class="muted small" style="margin:8px 0 0">Добавь кого-нибудь в избранное — он появится здесь.</p>` : "");
+    (v && !favorite ? `<button class="who-row on" data-who="current"><span class="who-dot ${v.kind}"></span><span><b>${esc(v.title)}</b><small>не в избранном</small></span><i>✓</i></button>` : "");
   const card = $("#who-card");
   card.classList.toggle("hidden", !v);
   if (!v) { card.html = ""; return; }
@@ -97,7 +96,7 @@ export function journal(data) {
       <div class="j-row ${x.date > today ? "future" : ""} ${at === `${x.date}|${x.start}` ? "hl" : ""}" data-row="${esc(`${x.date}|${x.start}`)}">
         <div class="j-date">${esc(fmtDay(parseIsoDate(x.date), { day: "numeric", month: "short" }))}<span>${esc(fmtDay(parseIsoDate(x.date), { weekday: "short" }))} ${esc(x.start)}</span></div>
         <div><div class="j-title"><b>${esc(x.label)} №${x.n}</b>${x.seq ? `<small>тема ${esc(x.seq)}</small>` : ""}</div>
-          ${x.topic ? `<div class="j-topic">${esc(x.topic)}${x.topicPlanned ? ` <small class="plan">по плану</small>` : ""}</div>` : x.next ? `<div class="j-topic">тема появится, когда пару внесут в журнал</div>` : ""}</div>
+          ${x.topic ? `<div class="j-topic">${esc(x.topic)}${x.topicPlanned ? ` <small class="plan">по плану</small>` : ""}</div>` : ""}</div>
         <div class="j-marks">${x.absent ? `<i class="mark absent">${esc(x.absent)}</i>` : ""}${x.mark ? `<i class="mark">${esc(x.mark)}</i>` : ""}</div>
       </div>`).join("") || `<div class="empty">В журнале пока пусто.</div>`}</div>`;
   const hl = body.querySelector(".j-row.hl");
@@ -110,8 +109,8 @@ export function windows({ who, favs, monday, mine, together, forecast }) {
     (favs.length || who?.id
       ? [...(who?.id && !favs.some((f) => f.id === favId(who)) ? [{ id: favId(who), title: who.title }] : []), ...favs]
         .map((f) => `<button class="who friend ${who?.id && f.id === favId(who) ? "on" : ""}" data-win="${esc(f.id)}">${esc(f.title)}</button>`).join("")
-      : `<span class="muted small">Добавь кого-нибудь в избранное</span>`);
-  if (!who?.id) { body.html = `<div class="empty">Открой расписание друга или группы и нажми «Когда освобождаетесь».</div>`; return; }
+      : `<span class="muted small">Нет избранных расписаний</span>`);
+  if (!who?.id) { body.html = `<div class="empty">Выбери расписание для сравнения.</div>`; return; }
   $("#win-label").textContent = weekLabel(monday);
   const name = who.title;
   const now = new Date();
@@ -136,7 +135,7 @@ export function windows({ who, favs, monday, mine, together, forecast }) {
       <div><div class="win-main">${main}</div>${sub ? `<div class="muted small">${sub}</div>` : ""}
       ${mids.length ? `<div class="win-mid">${mids.join("<br>")}</div>` : ""}</div></div>`);
   }
-  body.html = `${forecast ? `<div class="pre-note">Предварительно: часть недели — прогноз по текущей.</div>` : ""}
+  body.html = `${forecast ? `<div class="pre-note">Часть пар показана по прогнозу.</div>` : ""}
     <div class="card" style="padding:4px 18px">${rows.join("")}</div>`;
 }
 

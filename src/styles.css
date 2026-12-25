@@ -875,7 +875,6 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .pend-row .pend-acts { grid-area: acts; display: flex; gap: 6px; align-items: center; }
 .pend-acts .pchip { padding: 4px 10px; font-size: 12px; }
 .icon-btn.sm { width: 30px; height: 30px; font-size: 16px; }
-.pend-hint { margin: 8px 2px 18px; }
 .skip-row.pend-row.ask { grid-template-areas: "when when" "subj subj" "ask ask"; border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 .pend-ask { grid-area: ask; display: grid; gap: 8px; margin-top: 6px; color: var(--warn-text); font-size: 13px; }
 .pend-ask .pend-acts { grid-area: auto; }
@@ -931,7 +930,6 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 #grade-feed .row-item { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; overflow-wrap: anywhere; }
 #grade-feed .grade-new { color: var(--accent); text-align: right; max-width: 115px; font-size: 14px; }
 .phone-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; color: var(--text); }
-.phone-option input { width: 21px; min-height: 21px; accent-color: var(--accent); flex: none; }
 .exam-what { overflow-wrap: anywhere; }
 
 /* Итоги по семестрам */
@@ -939,3 +937,40 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .final-heading .row-end b { color: var(--accent); font-size: 20px; font-variant-numeric: tabular-nums; }
 .final-heading .row-sub, .final-row .row-sub { display: block; }
 .final-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+
+.icon-picker { margin-bottom: 14px; }
+.icon-picker summary, #sync-paired { display: flex; align-items: center; gap: 12px; }
+.icon-picker summary { list-style: none; cursor: pointer; font-weight: 700; }
+.icon-picker summary::-webkit-details-marker { display: none; }
+.icon-picker summary::after {
+  content: ""; width: 8px; height: 8px; flex: none; margin: 0 6px 4px auto;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.icon-picker[open] summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.icon-picker small, .phone-option small { display: block; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--muted); margin-top: 3px; }
+.icon-grid { margin-top: 18px; }
+#icon-note { margin: 14px 0 0; }
+#sync-paired { justify-content: space-between; flex-wrap: wrap; }
+#sync-client { margin: 0; }
+#sync-msg:empty, #update-msg:empty { display: none; }
+#lesson-live-settings { justify-self: start; padding-left: 0; margin-top: -10px; }
+#lesson-live-settings, #search-submit, #sync-change { color: var(--accent); }
+.phone-option { cursor: pointer; font-weight: 600; min-height: 44px; }
+.phone-option input { flex: none; accent-color: var(--accent); }
+@media (forced-colors: none) {
+  .phone-option input {
+    appearance: none; cursor: pointer; margin: 0; padding: 3px; width: 44px; height: 26px; min-height: 0; box-shadow: none;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 20px;
+  }
+  .phone-option input::before {
+    content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--muted);
+  }
+  .phone-option input:checked { background: var(--accent); }
+  .phone-option input:checked::before { transform: translateX(18px); background: var(--bg); }
+  .phone-option input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+}
+@media (max-width: 460px) {
+  .icon-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .icon-sw { padding-inline: 1px; min-width: 0; }
+  #cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); }
+}

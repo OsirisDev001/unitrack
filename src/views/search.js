@@ -3,6 +3,7 @@ import { initials } from "../study.js";
 
 export function show({ search, q, loadingTeachers, found, hits, myGroup }) {
   $$("#search-tabs .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === search.tab));
+  $("#search-submit").classList.toggle("hidden", search.tab !== "student");
   const isRoom = search.tab === "room";
   $("#search-form").classList.toggle("hidden", isRoom);
   $("#room-form").classList.toggle("hidden", !isRoom || !search.faculties);
@@ -14,7 +15,7 @@ export function show({ search, q, loadingTeachers, found, hits, myGroup }) {
   }
   if (isRoom) return;
   const input = $("#search-input");
-  input.placeholder = { student: "Логин, например Ivanov_II_25", group: "Группа, например ЭУ-24", teacher: "Фамилия преподавателя" }[search.tab];
+  input.placeholder = { student: "Логин на портале ГрГУ", group: "Группа, например ЭУ-24", teacher: "Фамилия преподавателя" }[search.tab];
   const body = $("#search-body");
 
   if (search.tab === "student") {
@@ -25,17 +26,17 @@ export function show({ search, q, loadingTeachers, found, hits, myGroup }) {
           <div class="avatar">${esc(initials(st.fullname))}</div>
           <div><div class="row-title">${esc(st.fullname)}</div><div class="row-sub">${esc(st.grouptitle)} · ${esc(st.studenttype || "студент")}</div></div>
           <span class="muted">›</span></article>`
-      : `<p class="muted small">Введи логин человека с образовательного портала и нажми Enter. Пароль не нужен — расписание открытое, как в MyGRSU.</p>`;
+      : "";
     return;
   }
 
   if (search.tab === "teacher") {
     if (loadingTeachers) { body.html = `<div class="empty">Список преподавателей ещё загружается…</div>`; return; }
-    if (q.length < 2) { body.html = `<p class="muted small">Начни вводить фамилию — например «Иванов».</p>`; return; }
+    if (q.length < 2) { body.html = ""; return; }
     body.html = found.length
       ? `<div class="card list-card">${found.map((t) => `<button class="row-btn" data-open-teacher="${esc(t.id)}">
           <span class="avatar sm">${esc(initials(t.name))}</span><span><b>${esc(t.name)}</b><small>${esc(t.post)}</small></span><span class="muted">›</span></button>`).join("")}</div>`
-      : `<div class="empty">Никого не нашёл.</div>`;
+      : `<div class="empty">Преподаватель не найден</div>`;
     return;
   }
 
@@ -45,7 +46,7 @@ export function show({ search, q, loadingTeachers, found, hits, myGroup }) {
     body.html = hits.length
       ? `<div class="card list-card">${hits.slice(0, 50).map(({ g, c, fac }) => `<button class="row-btn" data-open-group="${esc(g.id)}" data-title="${esc(g.title)}" data-course="${c.course}">
           <span><b>${esc(g.title)}</b><small>${c.course} курс · ${esc(fac)}</small></span><span class="muted">›</span></button>`).join("")}</div>`
-      : `<div class="empty">Не нашёл. Поиск идёт по открытым факультетам — раскрой нужный ниже.</div>` + facultyList();
+      : `<div class="empty">Выбери факультет для поиска.</div>` + facultyList();
     return;
   }
   body.html = facultyList();

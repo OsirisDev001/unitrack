@@ -292,7 +292,7 @@ pub async fn sync_auto(dir: &Path, last_addr: Option<String>, pin: &str) -> Resu
     let found = tauri::async_runtime::spawn_blocking(|| discover(DISCOVERY_PORT))
         .await
         .map_err(|e| e.to_string())?
-        .ok_or("Ноутбук не найден в сети. Он должен быть включён, UniTrack открыт, и оба устройства — в одной Wi-Fi сети.")?;
+        .ok_or("Ноутбук недоступен. Проверь Wi-Fi и открой UniTrack на ноутбуке.")?;
     let n = sync_with_port(dir, &found, pin, PORT).await?;
     Ok((n, found))
 }
@@ -319,7 +319,7 @@ pub async fn sync_with_port(dir: &Path, address: &str, pin: &str, port: u16) -> 
         .body(serde_json::to_string(&local).map_err(|e| e.to_string())?)
         .send()
         .await
-        .map_err(|_| "Ноутбук не найден. Он должен быть включён, UniTrack открыт, и оба устройства — в одной Wi-Fi сети.".to_string())?;
+        .map_err(|_| "Ноутбук недоступен. Проверь Wi-Fi и открой UniTrack на ноутбуке.".to_string())?;
     match resp.status().as_u16() {
         200 => {}
         403 => return Err("Неверный код синхронизации".into()),

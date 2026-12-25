@@ -104,3 +104,28 @@ test("идентификатор задачи создаётся в WebView бе
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.notEqual(id, taskId(fallback));
 });
+
+test("У каждой иконки есть ресурсы и регистрация для Android и Windows", async () => {
+  const read = (file) => readFile(new URL("../" + file, import.meta.url), "utf8");
+  const android = "src-tauri/plugins/apk-installer/android/src/main/";
+  const catalog = (await read("src/views/settings.js")).split("export const APP_ICONS = [")[1].split("];")[0];
+  const ids = [...catalog.matchAll(/\["([a-z]+)",/g)].map(([, id]) => id);
+  const manifest = await read(android + "AndroidManifest.xml");
+  const kotlin = (await read(android + "java/ApkInstallerPlugin.kt")).split("private val ICONS = ")[1].split("\n")[0];
+  const rust = await read("src-tauri/src/lib.rs");
+  assert.ok(ids.length && ids.length === new Set(ids).size);
+  for (const id of ids) {
+    assert.ok(kotlin.includes('"' + id + '"'), id);
+    assert.ok(rust.split("const APP_ICONS:")[1].split(";")[0].includes('"' + id + '"'), id);
+    assert.ok(rust.includes('include_bytes!("../icons/alt/' + id + '.png")'), id);
+    assert.match(await read("src/icons/" + id + ".svg"), /<svg/);
+    const png = await readFile(new URL("../src-tauri/icons/alt/" + id + ".png", import.meta.url));
+    assert.equal(png.toString("ascii", 1, 4), "PNG");
+    const alias = "Icon" + id[0].toUpperCase() + id.slice(1);
+    const entry = manifest.split("</activity-alias>").find((item) => item.includes("." + alias + '"'));
+    assert.ok(entry?.includes("@mipmap/ic_alt_" + id + '"'), id);
+    const path = android + "res/";
+    assert.match(await read(path + "mipmap-xxxhdpi/ic_alt_" + id + ".webp"), /^RIFF/);
+    assert.match(await read(path + "mipmap-anydpi-v26/ic_alt_" + id + ".xml"), /<adaptive-icon/);
+  }
+});

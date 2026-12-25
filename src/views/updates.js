@@ -27,10 +27,10 @@ export function updatesView(openSettings, toast) {
         const action = info.asset ? "Обновить" : "На GitHub";
         banner.html = `<span><b>Доступна версия ${esc(info.latest)}</b><small>Установлена ${esc(info.current)}</small></span><i>${action}</i>`;
         install.textContent = action;
-        message.textContent = info.asset ? `Доступна версия ${info.latest}.` : "Установщик ещё не опубликован. Можно проверить страницу релиза.";
+        message.textContent = info.asset ? `Доступна версия ${info.latest}.` : "Установщик ещё не опубликован.";
         if (!manual) toast(`Вышла версия ${info.latest}`);
       } else {
-        message.textContent = info.latest ? `У тебя последняя версия (${info.current}).` : "Релизов пока нет.";
+        message.textContent = info.latest ? `Установлена последняя версия.` : "Релизов пока нет.";
       }
     },
   };

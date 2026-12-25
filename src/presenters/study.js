@@ -1,7 +1,7 @@
 import { normalizeRating, normalizeCourses, currentSemesterNumber, normalizeOrders, normalizeGroups, normalizeHostel, scheduledRetakes } from "../study.js";
 import { academicResults } from "../models/finals.js";
 
-export function studyPresenter({ view, state, store, progress, calendar, go, openExternal, toast }) {
+export function studyPresenter({ view, state, store, progress, calendar, go, openExternal }) {
   const { study, libraryBooks, myProfile } = store;
 
   function data(now) {
@@ -38,7 +38,7 @@ export function studyPresenter({ view, state, store, progress, calendar, go, ope
       if (state.view === "detail") detail();
       else go("detail");
     },
-    url(url) { openExternal(url); toast("Открываю в браузере…"); },
+    url(url) { openExternal(url); },
   });
 
   return { render, detail, refreshRetakes };
