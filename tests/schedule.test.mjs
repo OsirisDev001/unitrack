@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeSchedule } from "../src/logic.js";
 import {
-  widgetLessons, parseGroupTitle, shortGroup, groupCatalog, diffWeeks, changeText, dayTogether, whereNow,
+  groupAssessments, sessionWeek, widgetLessons, parseGroupTitle, shortGroup, groupCatalog, diffWeeks, changeText, dayTogether, whereNow,
   subjectsWithTypes, occurrences, relinkTasks, slotLabel, predictLessonNumbers, accumulateChanges,
 } from "../src/schedule.js";
 
@@ -282,4 +282,55 @@ test("виджет показывает текущую и будущие пар�
   assert.deepEqual(items.map((l)=>l.title),["Идёт"]);
   assert.equal(items[0].teacher,undefined);
   assert.equal(items[0].place,"ауд. 101 · Гаспадарчая, 23");
+});
+
+test("три пары экзамена с переменами идут одним событием до его фактического конца", () => {
+  const days = week({ "2026-12-23": [
+    L("10:05", "11:30", "Сети", "Экзамен"),
+    L("11:40", "13:05", "Сети", "Экзамен"),
+    L("13:30", "14:55", "Сети", "Экзамен"),
+  ] });
+  const original = structuredClone(days);
+  for (const [hour, min] of [[9, 0], [11, 35], [12, 0], [13, 15], [14, 54]]) {
+    const now = new Date(2026, 11, 23, hour, min);
+    const [{ exams }] = sessionWeek(days, now);
+    assert.deepEqual(exams.map((l) => [l.start, l.end, l.pairs]), [["10:05", "14:55", 3]]);
+    assert.deepEqual(widgetLessons(days, now).map((l) => l.time), ["10:05–14:55"]);
+  }
+  assert.deepEqual(sessionWeek(days, new Date(2026, 11, 23, 14, 55)), []);
+  assert.deepEqual(days, original);
+});
+
+test("два разных предмета в один день, зачёт на две пары и граница недели", () => {
+  const first = L("08:30", "09:55", "Сети", "Зачёт (устно)");
+  const second = L("10:05", "11:30", "Сети", "Зачет (устно)");
+  const days = week({
+    "2026-12-23": [first, first, second, L("11:40", "13:05", "Физика", "Экзамен")],
+    "2026-12-24": [L("08:30", "09:55", "Сети", "Консультация")],
+    "2026-12-25": [first],
+    "2026-12-26": [first],
+    "2026-12-30": [first],
+    "2026-12-31": [first],
+  });
+  days[2].forecast = true;
+  days[3].lessons[0].forecast = true;
+  const list = sessionWeek(days, new Date(2026, 11, 23, 7));
+  assert.deepEqual(list.map((d) => d.daysLeft), [0, 7]);
+  assert.deepEqual(list[0].exams.map((l) => [l.title, l.pairs || 1]), [["Сети", 2], ["Физика", 1]]);
+});
+
+test("разные условия сдачи, пересдачи, обычные занятия и окна остаются отдельными", () => {
+  const [{ lessons: [a, b] }] = week({ "2026-12-23": [
+    L("08:30", "09:55", "Сети", "Зачёт"),
+    L("10:05", "11:30", "Сети", "Зачёт"),
+  ] });
+  for (const patch of [
+    { type: "Экзамен" }, { room: "102" }, { address: "Другой корпус" },
+    { teacherId: "2" }, { subgroup: "2" }, { label: "пересдача" },
+    { start: "11:40", startMin: 700, end: "13:05", endMin: 785 },
+  ]) assert.equal(groupAssessments([a, { ...b, ...patch }]).length, 2);
+  for (const type of ["лек.", "практ.", "Консультация"]) {
+    assert.equal(groupAssessments([{ ...a, type }, { ...b, type }]).length, 2);
+  }
+  assert.equal(groupAssessments([a, { ...a, type: "лек." }, b]).length, 3);
 });

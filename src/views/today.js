@@ -1,6 +1,6 @@
 import { $, esc, fmtDay } from "./dom.js";
-import { lessonPhase, HALF, BREAK, sameDay, pluralHours } from "../logic.js";
-import { slotLabel } from "../schedule.js";
+import { lessonPhase, HALF, BREAK, sameDay, pluralHours, pluralPairs } from "../logic.js";
+import { kindOf, slotLabel } from "../schedule.js";
 import { ringLevel, ringHTML, attendanceLines } from "./attendance.js";
 import { examWord, lessonTemplates, typeTag } from "./lessons.js";
 import { examWhen } from "./progress.js";
@@ -16,26 +16,31 @@ export function bookDueHTML(b) {
   </div>`;
 }
 
-function renderExams(list, now) {
+function renderExams(week) {
   const card = $("#exams-card");
-  card.classList.toggle("hidden", !list.length);
-  if (!list.length) return;
-  const days = (d) => Math.round((new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  const row = ({ d, l }) => `<div class="exam-row">
-      <div class="exam-when"><b>${esc(fmtDay(d.date, { day: "numeric", month: "short" }))}</b><span>${esc(examWhen(days(d)))}</span></div>
-      <div class="exam-what"><b>${esc(l.title)}</b><span class="muted small">${esc(examWord(l.type))} · ${esc(l.start)}${l.room ? ` · ауд. ${esc(l.room)}` : ""}${l.teacher ? ` · ${esc(l.teacher)}` : ""}</span></div>
+  card.classList.toggle("hidden", !week.length);
+  if (!week.length) { card.html = ""; return; }
+
+  const row = (lesson) => {
+    const { title, type, start, end, room, teacher, pairs } = lesson;
+    const meta = [examWord(type), room && "ауд. " + room, teacher].filter(Boolean).join(" · ");
+    return `<div class="exam-what">
+      <b>${esc(title)}</b>
+      <span class="exam-time">${esc(start)}–${esc(end)}${pairs ? " · " + pluralPairs(pairs) : ""}</span>
+      <span class="muted small">${esc(meta)}</span>
     </div>`;
-  const expanded = card.querySelector("details")?.open;
+  };
+
   card.html = `<div class="card-head"><h2>Сессия</h2><button class="link" data-go-detail="progress">Итоги →</button></div>
-    ${row(list[0])}
-    ${list.length > 1 ? `<details class="exam-more"><summary>Ещё на неделе · ${list.length-1}</summary>
-    <div class="exam-list">${list.slice(1).map(row).join("")}</div></details>` : ""}`;
-  if (expanded && card.querySelector("details")) card.querySelector("details").open = true;
+    <div class="exam-list">${week.map(({ date, daysLeft, exams }) => `<div class="exam-row">
+      <div class="exam-when"><b>${esc(fmtDay(date, { day: "numeric", month: "short" }))}</b><span>${esc(examWhen(daysLeft))}</span></div>
+      <div class="exam-day">${exams.map(row).join("")}</div>
+    </div>`).join("")}</div>`;
 }
 
 export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, books }) {
   const { lessonHTML } = lessonTemplates(lessons);
-  renderExams(exams, now);
+  renderExams(exams);
   $("#today-date").textContent = fmtDay(now, { weekday: "long", day: "numeric", month: "long" });
   const h = now.getHours();
   $("#today-title").textContent = h < 5 ? "Доброй ночи" : h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер";
@@ -70,7 +75,8 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
         whole: "",
       }[phase];
       label = `<div class="next-label live">Идёт сейчас</div>`;
-      big = `<div class="countdown">${left} мин</div><div class="muted small">до конца пары${hint}</div>`;
+      const noun = { "экз": "экзамена", "зач": "зачёта" }[kindOf(l.type)] || "пары";
+      big = `<div class="countdown">${left} мин</div><div class="muted small">до конца ${noun}${hint}</div>`;
       const gap = phase === "whole" ? "" :
         `<b class="progress-gap" style="left:${(HALF / len) * 100}%;width:${(BREAK / len) * 100}%"></b>`;
       bar = `<div class="progress"><i style="width:${pct}%"></i>${gap}</div>`;

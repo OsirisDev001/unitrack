@@ -1,5 +1,6 @@
 // Разбор ответов раздела «Учёба» (custom-api кабинета edu.grsu.by). Без DOM — тестируется в node.
 import { addDays, lessonStatus, parseRuDate, semesterOf } from "./logic.js";
+import { groupAssessments } from "./schedule.js";
 
 const str = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 
@@ -104,7 +105,7 @@ export function scheduledRetakes(items, days, now = new Date()) {
   const matches = new Map();
   for (const day of days) {
     if (day.forecast || day.date < today) continue;
-    for (const l of day.lessons) {
+    for (const l of groupAssessments(day.lessons)) {
       if (l.forecast || /конс/i.test(l.type) || lessonStatus(day, l, now) === "past") continue;
       const marker = /пересдача/i;
       if (![l.title, l.type, l.label].some((s) => marker.test(s))) continue;
@@ -122,7 +123,7 @@ export function scheduledRetakes(items, days, now = new Date()) {
       if (matches.has(id) && matches.get(id).start <= start) continue;
       matches.set(id, {
         subject, item, start, date: day.date, daysLeft: Math.round((day.date - today) / 864e5),
-        time: l.start, room: l.room, address: l.address,
+        time: l.pairs ? `${l.start}–${l.end}` : l.start, room: l.room, address: l.address,
       });
     }
   }

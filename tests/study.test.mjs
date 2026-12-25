@@ -216,3 +216,13 @@ test("калькулятор подставляет аттестацию тек�
   data.getAttestation.push({ NAME_DISC: "Математика", SEMESTR: 3, OCEN:"6" });
   assert.equal(estimateSubjects(data, journals, now)[0].work, null);
 });
+
+test("во время второй пары пересдачи видно исходное время начала и общий конец", () => {
+  const lesson = { title: "Сети [пересдача]", type: "Зачёт", room: "101" };
+  const days = normalizeSchedule({ days: [{ date: "2027-01-06", lessons: [
+    { ...lesson, timeStart: "11:40", timeEnd: "13:05" },
+    { ...lesson, timeStart: "13:30", timeEnd: "14:55" },
+  ] }] });
+  assert.equal(scheduledRetakes([], days, new Date(2027, 0, 6, 14))[0].time, "11:40–14:55");
+  assert.deepEqual(scheduledRetakes([], days, new Date(2027, 0, 6, 14, 55)), []);
+});

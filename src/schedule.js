@@ -1,7 +1,7 @@
 // Логика поверх расписаний: каталог групп, изменения, общие окна, «где препод», пары для задач.
 // Всё чистые функции — их проверяют тесты.
 
-import { sameDay, addDays, isoDate, mondayOf, parseIsoDate } from "./logic.js";
+import { sameDay, addDays, isoDate, mondayOf, parseIsoDate, lessonStatus } from "./logic.js";
 
 const hhmm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
@@ -218,7 +218,7 @@ export function subjectsWithTypes(days, now = new Date()) {
 export const kindOf = (type) => {
   const t = String(type || "").toLowerCase();
   return t.startsWith("лек") ? "лек" : t.startsWith("практ") ? "практ" : t.startsWith("лаб") ? "лаб" : t.startsWith("сем") ? "сем"
-    : t.startsWith("зач") ? "зач" : t.startsWith("экз") ? "экз" : t.startsWith("конс") ? "конс" : t.trim();
+    : /^(?:диф\S*\s*)?зач/.test(t) ? "зач" : t.startsWith("экз") ? "экз" : t.startsWith("конс") ? "конс" : t.trim();
 };
 const sameKind = (a, b) => kindOf(a) === kindOf(b);
 
@@ -326,9 +326,56 @@ export function predictLessonNumbers(lessons, journal) {
 /** Зачёт, экзамен или консультация перед экзаменом. */
 export const isExam = (type) => ["зач", "экз", "конс"].includes(kindOf(type));
 
+const isAssessment = (l) => ["зач", "экз"].includes(kindOf(l.type));
+const examField = (value) => String(value ?? "").trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+
+function assessmentKey(l) {
+  const teacher = l.teacherId && l.teacherId !== "0" ? l.teacherId : l.teacher;
+  return JSON.stringify([l.title, l.type, teacher, l.room, l.address, l.subgroup, /пересдача/i.test(l.label), !!l.forecast].map(examField));
+}
+
+// В ГрГУ экзамен бывает записан по одной строке на пару. Объединяем внутри
+// одного дня до отсечения прошедших пар, включая перемены на 10 и 25 минут.
+export function groupAssessments(lessons) {
+  const result = [];
+  let lastKey, lastStart;
+  for (const lesson of lessons) {
+    const key = isAssessment(lesson) && lesson.title && lesson.endMin > lesson.startMin
+      ? assessmentKey(lesson) : null;
+    const prev = result.at(-1);
+    if (key && key === lastKey) {
+      if (lastStart === lesson.startMin && prev.endMin === lesson.endMin) continue;
+      const gap = lesson.startMin - prev.endMin;
+      if (gap >= 0 && gap <= 30) {
+        result[result.length - 1] = {
+          ...prev, end: lesson.end, endMin: lesson.endMin, pairs: (prev.pairs || 1) + 1,
+        };
+        lastStart = lesson.startMin;
+        continue;
+      }
+    }
+    result.push(lesson);
+    lastKey = key;
+    lastStart = lesson.startMin;
+  }
+  return result;
+}
+
+export function sessionWeek(days, now) {
+  const today = addDays(now, 0), through = addDays(now, 7);
+  const week = [];
+  for (const day of days) {
+    if (day.forecast || day.date < today || day.date > through) continue;
+    const exams = groupAssessments(day.lessons).filter((l) =>
+      !l.forecast && isAssessment(l) && l.endMin > l.startMin && lessonStatus(day, l, now) !== "past");
+    if (exams.length) week.push({ date: day.date, daysLeft: Math.round((day.date - today) / 864e5), exams });
+  }
+  return week;
+}
+
 /** Виджет получает только опубликованное личное расписание, без учётных данных. */
 export function widgetLessons(days, now) {
-  return days.filter((d) => !d.forecast).flatMap((d) => d.lessons.filter((l) => !l.forecast).map((l) => ({
+  return days.filter((d) => !d.forecast).flatMap((d) => groupAssessments(d.lessons).filter((l) => !l.forecast).map((l) => ({
     start: new Date(d.date).setMinutes(l.startMin),
     end: new Date(d.date).setMinutes(l.endMin),
     title: l.title, time: l.start + "–" + l.end,
