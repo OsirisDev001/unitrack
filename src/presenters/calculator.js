@@ -4,8 +4,9 @@ import { gradeEstimate } from "../study.js";
 export function calculatorPresenter(view) {
   let selected = null;
   let goal = 8;
+  let weight = 4;
 
-  function calculate(work, exam, target, weight) {
+  function calculate(work, exam, target) {
     goal = target;
     view.estimate({ work, exam, weight, result: gradeEstimate(work, exam, goal, weight) });
   }
@@ -24,12 +25,13 @@ export function calculatorPresenter(view) {
     close();
     if (same) return;
     selected = id;
-    const { work = null, exam = null, weight = 4, kind = "Экзамен", journal = false } = item;
-    view.fill({ work, exam, weight, kind, journal, goal });
-    calculate(work, exam, goal, weight);
+    const { work = null, exam = null, kind = "Экзамен", journal = false } = item;
+    weight = item.weight ?? 4;
+    view.fill({ work, exam, kind, journal, goal });
+    calculate(work, exam, goal);
     sync();
   }
 
-  view.bind({ calculate, close });
+  view.bind({ calculate });
   return { open, close, sync };
 }

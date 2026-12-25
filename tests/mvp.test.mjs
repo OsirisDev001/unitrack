@@ -49,7 +49,7 @@ test("калькулятор открывается под предметом, �
   assert.equal(anchor, id);
   assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 8]);
   assert.equal(output.result.minimum, 7);
-  actions.calculate(9, 3, 8, 4);
+  actions.calculate(9, 3, 8);
   assert.equal(output.result.rounded, 5);
   assert.equal(summary.avg, 8);
   progress.render(study, [], new Date(2027, 0, 12));
@@ -59,10 +59,16 @@ test("калькулятор открывается под предметом, �
   assert.equal(anchor, null);
   open("manual");
   assert.deepEqual([fields.work, fields.exam], [null, null]);
-  actions.calculate(5, 8, 7, 4);
+  actions.calculate(5, 8, 7);
   assert.deepEqual(output.result, { raw: 6.8, rounded: 7, minimum: 8 });
   open(id);
   assert.deepEqual([fields.work, fields.exam, fields.goal], [9, 8, 7]);
+  calculator.open("commission", { work: 9, exam: 6, weight: 0 });
+  actions.calculate(9, 5, 7);
+  assert.equal(output.result.rounded, 5);
+  open("manual");
+  actions.calculate(9, 5, 7);
+  assert.equal(output.result.rounded, 7);
   progress.reset();
   assert.equal(anchor, null);
 });

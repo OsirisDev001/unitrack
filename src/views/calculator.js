@@ -2,7 +2,7 @@ import { $, $$ } from "./dom.js";
 
 export function calculatorView() {
   const panel = $("#calc-panel");
-  const goal = $("#calc-goal"), weight = $("#calc-weight");
+  const goal = $("#calc-goal");
   const work = $("#calc-work"), exam = $("#calc-exam"), kind = $("#calc-kind");
   const out = $("#calc-out"), minimum = $("#calc-min"), note = $("#calc-note");
   const score = (field) => field.value === "" && !field.validity.badInput ? null : field.valueAsNumber;
@@ -10,15 +10,13 @@ export function calculatorView() {
   for (let n = 4; n <= 10; n++) goal.add(new Option(String(n), String(n)));
 
   return {
-    bind({ calculate, close }) {
-      const update = () => calculate(score(work), score(exam), Number(goal.value), Number(weight.value));
-      work.oninput = exam.oninput = goal.onchange = weight.onchange = update;
-      $("#calc-close").onclick = () => { trigger?.focus({ preventScroll: true }); close(); };
+    bind({ calculate }) {
+      const update = () => calculate(score(work), score(exam), Number(goal.value));
+      work.oninput = exam.oninput = goal.onchange = update;
     },
     fill(item) {
       work.value = item.work ?? "";
       exam.value = item.exam ?? "";
-      weight.value = String(item.weight);
       goal.value = String(item.goal);
       kind.textContent = item.kind;
       journalMark = item.journal ? item.exam : null;
@@ -48,8 +46,12 @@ export function calculatorView() {
       note.textContent = notes.join(" ");
       if (!result) minimum.textContent = "Нужны целые баллы от 1 до 10";
       else if (mark === null && share) minimum.textContent = "Введи балл за семестр";
-      else if (!result.minimum) minimum.textContent = "Даже 10 не хватит";
-      else minimum.textContent = (kind.textContent === "Дифзачёт" ? "За дифзачёт" : "За экзамен") + " от " + result.minimum;
+      else {
+        const subject = kind.textContent === "Дифзачёт" ? "дифзачёт" : "экзамен";
+        minimum.textContent = result.minimum
+          ? `Чтобы получить ${goal.value} в итоге, за ${subject} нужно минимум ${result.minimum}.`
+          : `Даже с 10 за ${subject} итог будет ниже ${goal.value}.`;
+      }
     },
   };
 }
