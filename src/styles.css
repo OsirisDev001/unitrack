@@ -1039,3 +1039,20 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .meter-row .muted.small { white-space: nowrap; }
 .meter-row .ring { width: 44px; height: 44px; }
 .meter-row .ring::before { width: 30px; height: 30px; }
+
+/* Сессия, история оценок и настройки телефона */
+.grade-tools { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+#calc-out { padding: 14px; background: var(--accent-soft); border-radius: 14px; display: grid; gap: 5px; }
+#calc-out b { font-size: 19px; }
+#calc-min { font-weight: 600; }
+#grade-tabs { font-size: 14px; }
+#grade-feed .row-item { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; overflow-wrap: anywhere; }
+#grade-feed .grade-new { color: var(--accent); text-align: right; max-width: 115px; font-size: 14px; }
+.phone-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; color: var(--text); }
+.phone-option input { width: 21px; min-height: 21px; accent-color: var(--accent); flex: none; }
+.exam-more > summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 12px; }
+.exam-more[open] > summary { margin-bottom: 12px; }
+.exam-what { overflow-wrap: anywhere; }
+#calc-dialog form, #calc-dialog label, #calc-subject { min-width: 0; max-width: 100%; }
+#calc-dialog form { margin-bottom: 0; }
+#calc-known { overflow-wrap: anywhere; }

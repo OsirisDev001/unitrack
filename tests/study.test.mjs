@@ -2,7 +2,7 @@ import test from "node:test";
 import { normalizeSchedule } from "../src/logic.js";
 import assert from "node:assert/strict";
 import {
-  prettyName, gradeNumber, gradeStatus, studyResults, scheduledRetakes, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
+  prettyName, gradeNumber, gradeStatus, gradeEstimate, estimateSubjects, studyResults, scheduledRetakes, normalizeProgress, progressBySemester, normalizeAttestation, normalizeRating,
   normalizeLibrary, normalizeHostel, normalizeProfile, shortFio, initials, gradebookHtml, normalizeGroups, normalizeCourses, currentSemesterNumber, courseUrl,
 } from "../src/study.js";
 
@@ -169,4 +169,50 @@ test("пересдача с сокращением ИКТ в личном рас
   assert.deepEqual(scheduledRetakes([...current.items, ...current.items], days, now), []);
   days[0].lessons[0].title = title;
   assert.deepEqual(scheduledRetakes(current.items, days, now), []);
+});
+
+test("расчёт 40/60, округление, минимум за экзамен и недостижимый итог", () => {
+  assert.deepEqual(gradeEstimate(7,8,8), {raw:7.6, rounded:8, minimum:8});
+  assert.equal(gradeEstimate(10,4,4).minimum,4);
+  assert.equal(gradeEstimate(4,10,9).minimum,null);
+  assert.equal(gradeEstimate(0,5,5),null);
+  for (let work=1; work<=10; work++) for (let goal=4; goal<=10; goal++) {
+    const {minimum} = gradeEstimate(work, 4, goal);
+    const reach = (exam) => Math.round(0.4*work + 0.6*exam) >= goal;
+    if (minimum === null) assert.ok(!reach(10));
+    else {
+      assert.ok(reach(minimum));
+      if (minimum>4) assert.ok(!reach(minimum-1));
+    }
+  }
+});
+
+test("калькулятор подставляет аттестацию текущего семестра и отдельный экзамен из журнала", () => {
+  const now = new Date(2027, 0, 12);
+  const course = { kdisc: "10", year: 2026, semestr: 3 };
+  const data = {
+    getChoosenCourses: { student: { KURS: 2 } },
+    getAttestation: [
+      { NAME_DISC: "Математика", SEMESTR: 2, OCEN: "4" },
+      { NAME_DISC: "Математика", SEMESTR: 3, OCEN: "7" },
+      { NAME_DISC: "Физика", SEMESTR: 3, OCEN: "зачтено" },
+      { NAME_DISC: "История", SEMESTR: 1, OCEN: "9" },
+    ],
+    getProgress: [{ NDISC: "Математика", NPOCEN: "Экзамен", DOCEN: "10.01.27", OCENS: "8" }],
+    getCoursesData: { 2: { 3: [{ ...course, course_name_ru: "Математика", course_id: "99" }] } },
+  };
+  const items = estimateSubjects(data, new Map(), now);
+  assert.deepEqual(items, [
+    { name:"Математика", work:7, official:8, exam:null },
+    { name:"Физика", work:null, official:null, exam:null },
+  ]);
+  assert.deepEqual(gradeEstimate(7,null,8), {raw:null, rounded:null, minimum:8});
+  const journals = new Map([["10", { course, items: [
+    { kind:"Экзамен", date:"2026-06-08", mark:"4" },
+    { kind:"Экзамен (письменно)", date:"2027-01-10", mark:"9" },
+    { kind:"Практика", date:"2027-01-11", mark:"5" },
+  ] }]]);
+  assert.equal(estimateSubjects(data, journals, now)[0].exam, 9);
+  data.getAttestation.push({ NAME_DISC: "Математика", SEMESTR: 3, OCEN:"6" });
+  assert.equal(estimateSubjects(data, journals, now)[0].work, null);
 });

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeSchedule } from "../src/logic.js";
 import {
-  parseGroupTitle, shortGroup, groupCatalog, diffWeeks, changeText, dayTogether, whereNow,
+  widgetLessons, parseGroupTitle, shortGroup, groupCatalog, diffWeeks, changeText, dayTogether, whereNow,
   subjectsWithTypes, occurrences, relinkTasks, slotLabel, predictLessonNumbers, accumulateChanges,
 } from "../src/schedule.js";
 
@@ -272,4 +272,14 @@ test("поиск аудиторий повторяет только неудач
   assert.equal(calls, 8);
   await run(28, () => controller.abort());
   assert.equal(calls, 11);
+});
+
+test("виджет показывает текущую и будущие пары без прогнозов и персональных данных", () => {
+  const days = week({"2026-12-23":[L("09:00","10:25","Прошла","лек."),L("11:40","13:05","Идёт","лаб.")],
+    "2026-12-24":[L("09:00","10:25","Прогноз","лек.")]});
+  days[1].forecast = true;
+  const items = widgetLessons(days,new Date(2026,11,23,12));
+  assert.deepEqual(items.map((l)=>l.title),["Идёт"]);
+  assert.equal(items[0].teacher,undefined);
+  assert.equal(items[0].place,"ауд. 101 · Гаспадарчая, 23");
 });

@@ -392,3 +392,51 @@ export function normalizePerformance(raw) {
     .sort((a, b) => (a.seq && b.seq ? seqKey(a).localeCompare(seqKey(b)) : 0) || a.i - b.i);
   return dated;
 }
+
+// Для расчёта нужен отдельный балл за экзамен. Итог из getProgress выводим для справки.
+export function estimateSubjects(data, journals, now = new Date()) {
+  const { work, current } = studyResults(data, now);
+  const courses = currentCourses(data.getCoursesData, now);
+  const course = Number(normalizeProfile(data.getChoosenCourses)?.course);
+  const terms = new Set(courses.map((c) => c.semestr));
+  const term = course ? currentSemesterNumber(course, now) : terms.size === 1 ? [...terms][0] : null;
+  const subjects = new Map();
+  function find(name) {
+    const key = normalized(name);
+    if (!subjects.has(key)) subjects.set(key, { name, work: null, exam: null, official: null });
+    return subjects.get(key);
+  }
+
+  const rows = work.find((g) => g.semester === term)?.items || [];
+  for (const row of rows) {
+    const item = find(row.subject);
+    const marks = new Set(rows.filter((other) => normalized(other.subject) === normalized(row.subject))
+      .map((other) => other.gradeNum).filter((n) => n !== null));
+    if (marks.size === 1) item.work = [...marks][0];
+  }
+  for (const row of current?.items || []) {
+    if (controlKind(row.kind) === "экзамен") find(row.subject).official = row.gradeNum;
+  }
+  for (const c of courses) {
+    if (term && c.semestr !== term) continue;
+    const item = find(c.name);
+    const journal = journals.get(c.kdisc);
+    if (!journal || journal.course.year !== c.year || journal.course.semestr !== c.semestr) continue;
+    const exam = journal.items.filter((l) => /^экзамен(?:$|[ (])/i.test(l.kind)
+      && semesterOf(new Date(l.date + "T00:00:00")).key === semesterOf(now).key
+      && gradeNumber(l.mark) !== null).at(-1);
+    if (exam) item.exam = gradeNumber(exam.mark);
+  }
+  return [...subjects.values()].sort((a, b) => Number(b.work !== null) - Number(a.work !== null)
+    || a.name.localeCompare(b.name, "ru"));
+}
+
+// Ориентировочный расчёт по весам 40/60, отдельно от результатов портала.
+export function gradeEstimate(work, exam, goal) {
+  const valid = (n) => Number.isInteger(n) && n >= 1 && n <= 10;
+  if (!valid(work) || !valid(goal) || goal < 4 || (exam !== null && !valid(exam))) return null;
+  const total = (n) => (work * 4 + n * 6) / 10;
+  const minimum = [4, 5, 6, 7, 8, 9, 10].find((n) => Math.round(total(n)) >= goal) ?? null;
+  const raw = exam === null ? null : total(exam);
+  return { raw, rounded: raw === null ? null : Math.round(raw), minimum };
+}

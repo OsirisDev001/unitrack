@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { notificationsPresenter } from "../src/presenters/notifications.js";
+import { phonePresenter } from "../src/presenters/phone.js";
+import { progressPresenter } from "../src/presenters/progress.js";
+import { roomsPresenter } from "../src/presenters/rooms.js";
+
+test("уведомления помечаются прочитанными при просмотре, фильтр разделяет источники", async () => {
+  let visible = false, unread, selected, filter, read = 0;
+  const events = [{ time: 70, source: "getProgress" }, { time: 40, source: "getAttestation" }];
+  const feed = notificationsPresenter({
+    view: {
+      onFilter(fn) { filter = fn; },
+      unread(on) { unread = on; },
+      show(data) { selected = data.selected; },
+    },
+    store: { read: async () => ({ log: { events }, read }), markRead: (time) => { read = time; } },
+    account: () => "demo", visible: () => visible,
+  });
+  await feed.load();
+  assert.equal(unread, true);
+  assert.equal(read, 0);
+  visible = true;
+  feed.render();
+  assert.equal(unread, false);
+  assert.equal(read, 70);
+  filter("getAttestation");
+  assert.deepEqual(selected, [events[1]]);
+  filter("getProgress");
+  assert.deepEqual(selected, [events[0]]);
+});
+
+test("выход во время загрузки не возвращает оценки предыдущего пользователя", async () => {
+  let show = 0;
+  const feed = notificationsPresenter({
+    view: { onFilter() {}, unread() {}, clear() {}, show() { show++; } },
+    store: { read: async () => ({ log: { events: [{time:100}] }, read:0 }), markRead() {} },
+    account: () => "demo", visible: () => true,
+  });
+  const pending = feed.load();
+  await feed.clear();
+  await pending;
+  assert.equal(show, 0);
+});
+
+test("если Android запретил уведомления, настройка остаётся выключенной", async () => {
+  let toggle, error;
+  const settings = { gradeNotify: false };
+  phonePresenter({
+    view: { onChange(fn) { toggle = fn; }, show() {}, busy() {}, error(e) { error = e; } },
+    phone: { async requestNotifications() { throw new Error("нет разрешения"); }, async send() {} },
+    settings, save: assert.fail, loggedIn: () => true,
+  });
+  await toggle("gradeNotify", true);
+  assert.match(error, /нет разрешения/);
+  assert.equal(settings.gradeNotify, false);
+});
+
+test("прогноз не меняет сессию, обновление сохраняет выбранную вкладку", () => {
+  let select, calculate, selected, result, estimate;
+  const p = progressPresenter({
+    onOpen() {}, onSelect(fn) { select = fn; }, onCalculate(fn) { calculate = fn; },
+    show(data) { result = data; }, select(pane) { selected = pane; },
+    estimate(data) { estimate = data; },
+  });
+  const now = new Date(2026, 11, 24);
+  const study = { getProgress: [{ NDISC: "Тест", DOCEN: "22.12.2026", OCENS: "6" }] };
+  p.render(study, [], now);
+  select("work");
+  calculate(7, 8, 8);
+  assert.equal(estimate.result.rounded, 8);
+  p.render(study, [], now);
+  assert.equal(selected, "work");
+  assert.equal(result.current.avg, 6);
+});
+
+test("ответ отменённого поиска кабинета не затирает новый", async () => {
+  let search, resolveFirst, hits = [];
+  const first = new Promise((resolve) => { resolveFirst = resolve; });
+  const p = roomsPresenter({
+    view: {
+      bind(actions) { search = actions.search; }, busy() {}, error: assert.fail,
+      show(data) { hits.push(data.number); },
+    },
+    teachers: () => new Map(),
+    loadWeek: async (id) => id === "1" ? first : { schedules: [] },
+  });
+  const old = search("1", new Date(), "101");
+  p.cancel();
+  await search("2", new Date(), "202");
+  resolveFirst({ schedules: [] });
+  await old;
+  assert.deepEqual(hits, ["202"]);
+});
+
+test("сбой пропусков не блокирует оценки, повтор после восстановления связи снимает ошибку", async () => {
+  const { refreshPresenter } = await import("../src/presenters/refresh.js");
+  const state = { username: "demo", study: {}, skips: ["cache"] };
+  let online = false;
+  const api = {
+    async fetch(method) {
+      if (!online && method === "getSkips") throw new Error("Сеть недоступна");
+      return method === "getProgress" ? '[{"OCENS":"7"}]' : "[]";
+    },
+    save() {},
+  };
+  const view = {
+    content() {}, status() {}, study() {}, courses() {}, active: () => true, loggedIn: () => true,
+  };
+  const updates = refreshPresenter({ state, api, view, history() {}, studyMethods: [], weeks: async () => true });
+  try {
+    await updates.refresh();
+    assert.deepEqual(state.skips, ["cache"]);
+    assert.equal(state.study.getProgress[0].OCENS, "7");
+    assert.match(state.syncError, /Сеть/);
+    assert.ok(!state.lastSync);
+    online = true;
+    await updates.reconnect();
+    assert.equal(state.syncError, null);
+    assert.ok(state.lastSync);
+  } finally { updates.stop(); }
+});

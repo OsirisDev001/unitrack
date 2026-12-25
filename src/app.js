@@ -4,8 +4,18 @@ import {
   pluralHours, pluralPairs, lessonPhase, HALF, BREAK, taskReminders, attendanceSummary,
   normalizeTeachers, mondayOf, addDays, isoDate, buildWeek, weekLessons, forecastWeek, weekLabel, parseIsoDate,
 } from "./logic.js";
-import { roomLoader, roomLessons } from "./rooms.js";
-import { demoBackend } from "./demo.js";
+import { roomLoader } from "./rooms.js";
+import { refreshPresenter } from "./presenters/refresh.js";
+import { roomsPresenter } from "./presenters/rooms.js";
+import { roomsView } from "./views/rooms.js";
+import { $, $$, fmtDay, esc } from "./views/dom.js";
+import { tauri, api, gradeStore, phone } from "./models/backend.js";
+import { notificationsPresenter } from "./presenters/notifications.js";
+import { notificationsView } from "./views/notifications.js";
+import { progressPresenter } from "./presenters/progress.js";
+import { progressView, examWhen, sessionSummary } from "./views/progress.js";
+import { phonePresenter } from "./presenters/phone.js";
+import { phoneView } from "./views/phone.js";
 import {
   groupCatalog, shortGroup, diffWeeks, slotKey, changeText, durationText, whereNow,
   relinkTasks, subjectsWithTypes, occurrences, kindOf, accumulateChanges, isExam, lessonDue, slotLabel, dayTogether, predictLessonNumbers,
@@ -22,41 +32,6 @@ function openExternal(url) {
   if (opener?.openUrl) opener.openUrl(url).catch(() => window.open(url, "_blank"));
   else window.open(url, "_blank", "noopener");
 }
-
-// ---------- бэкенд ----------
-
-const tauri = window.__TAURI__?.core;
-const api = tauri
-  ? {
-      savedUsername: () => tauri.invoke("saved_username"),
-      login: (username, password) => tauri.invoke("login", { username, password }),
-      logout: () => tauri.invoke("logout"),
-      fetch: (method) => tauri.invoke("fetch_api", { method }),
-      cached: (method) => tauri.invoke("cached_api", { method }),
-      load: (key) => tauri.invoke("load_data", { key }),
-      save: (key, value) => tauri.invoke("save_data", { key, value }),
-      syncInfo: () => tauri.invoke("sync_info"),
-      syncNow: (lastAddress, pin) => tauri.invoke("sync_now", { lastAddress, pin }),
-      onTasksUpdated: (cb) => window.__TAURI__.event.listen("tasks-updated", cb),
-      checkUpdate: () => tauri.invoke("check_update"),
-      installUpdate: (url) => tauri.invoke("install_update", { url }),
-      version: () => window.__TAURI__.app.getVersion(),
-      fetchWeek: (monday, sunday) => tauri.invoke("fetch_week", { monday, sunday }),
-      cachedWeek: (monday) => tauri.invoke("cached_week", { monday }),
-      fetchTeachers: () => tauri.invoke("fetch_teachers"),
-      cachedTeachers: () => tauri.invoke("cached_teachers"),
-      lookupStudent: (login) => tauri.invoke("lookup_student", { login }),
-      fetchSchedule: (kind, id, monday, sunday) => tauri.invoke("fetch_schedule", { kind, id, monday, sunday }),
-      cachedSchedule: (kind, id, monday) => tauri.invoke("cached_schedule", { kind, id, monday }),
-      fetchFaculties: () => tauri.invoke("fetch_faculties"),
-      fetchGroups: (faculty, course) => tauri.invoke("fetch_groups", { faculty, course }),
-      fetchPerformance: (kdisc, semester, year, lang) => tauri.invoke("fetch_performance", { kdisc, semester, year, lang }),
-      cachedPerformance: (kdisc, semester, year) => tauri.invoke("cached_performance", { kdisc, semester, year }),
-      setAppIcon: (name) => tauri.invoke("set_app_icon", { name }),
-      // Локальные уведомления (только Android): плагин уведомлений Tauri.
-      notify: (cmd, args) => tauri.invoke(`plugin:notification|${cmd}`, args),
-    }
-  : demoBackend();
 
 // ---------- состояние ----------
 
@@ -91,13 +66,10 @@ const state = {
   editingId: null,
   study: {},
   detail: null,
-  progressPane: "session",
 };
 
 // Разделы «Учёбы» — методы API кабинета (только чтение).
 const STUDY_METHODS = ["getCoursesData", "getChoosenCourses", "getProgress", "getAttestation", "getStatistics", "getLibrary", "getHostel", "getStudentOrders", "getGroups"];
-
-const $ = (s, root = document) => root.querySelector(s);
 
 // el.html = "…" перерисовывает элемент только если разметка поменялась —
 // так карточки не мигают и анимации не перезапускаются при каждом тике таймера.
@@ -110,10 +82,6 @@ Object.defineProperty(Element.prototype, "html", {
   },
   get() { return this.innerHTML; },
 });
-const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const fmtDay = (d, o) => d.toLocaleDateString("ru-RU", o);
-
 // ---------- хранение ----------
 
 async function loadLocal() {
@@ -213,11 +181,13 @@ const perfFor = (day, l) => state.perfIndex.get(`${isoDate(day.date)}|${l.start}
 /** Журналы предметов текущего семестра: сразу из сохранённого, потом с сайта (по 3 запроса за раз). */
 async function loadPerformance(fetchFresh) {
   if (!api.cachedPerformance) return;
+  const account = state.username;
   const courses = currentCourses(study("getCoursesData"));
   const lang = study("getChoosenCourses")?.student?.K_LANGVICHEDU;
   for (const c of courses) {
     if (state.perf.has(c.kdisc)) continue;
     const raw = await api.cachedPerformance(c.kdisc, c.semestr, c.year);
+    if (account !== state.username) return;
     if (raw) try { state.perf.set(c.kdisc, { course: c, items: normalizePerformance(JSON.parse(raw)) }); } catch {}
   }
   rebuildPerfIndex();
@@ -228,11 +198,13 @@ async function loadPerformance(fetchFresh) {
     for (let c; (c = queue.shift());) {
       try {
         const raw = await api.fetchPerformance(c.kdisc, c.semestr, c.year, lang ? String(lang) : null);
+        if (account !== state.username) return;
         state.perf.set(c.kdisc, { course: c, items: normalizePerformance(JSON.parse(raw)) });
       } catch {}
     }
   };
   await Promise.all([worker(), worker(), worker()]);
+  if (account !== state.username) return;
   rebuildPerfIndex();
   // Для досчёта номеров нужно расписание с последней заполненной пары — подгружаем эти недели (они кэшируются).
   for (let m = perfFromMonday(); m < currentMonday(); m = addDays(m, 7)) loadWeek(m, null);
@@ -241,42 +213,11 @@ async function loadPerformance(fetchFresh) {
   if (state.view === "journal") renderJournal();
 }
 
-/** Раздел «Учёба» тянем вторым заходом: он не должен тормозить главный экран. */
-async function refreshStudy() {
-  const res = await Promise.allSettled(STUDY_METHODS.map((m) => api.fetch(m)));
-  res.forEach((r, i) => { if (r.status === "fulfilled") try { state.study[STUDY_METHODS[i]] = JSON.parse(r.value); } catch {} });
-  renderStudy();
-  renderToday();
-  if (state.view === "detail") renderDetail();
-  loadPerformance(true);
-}
-
-async function refresh() {
-  if (state.syncing) return;
-  state.syncing = true;
-  renderSync();
-  const [sk, sc] = await Promise.allSettled([api.fetch("getSkips"), api.fetch("getStudentSchedule")]);
-  state.syncing = false;
-  const errors = [];
-  if (sk.status === "fulfilled") state.skips = normalizeSkips(JSON.parse(sk.value));
-  else errors.push(String(sk.reason));
-  if (sc.status === "fulfilled") state.cabinetRaw = JSON.parse(sc.value);
-  else errors.push(String(sc.reason));
-  rebuildDays();
-
-  if (errors.some((e) => e.includes("Нужно войти") || e.includes("Неверный логин"))) {
-    showLogin(errors[0]);
-    return;
-  }
-  state.syncError = errors[0] || null;
-  if (!errors.length) {
-    state.lastSync = Date.now();
-    api.save("last_sync", String(state.lastSync));
-  }
-  renderAll();
-  refreshWeeks();
-  if (!errors.length) refreshStudy();
-}
+function refresh() { return updates.refresh(); }
+window.addEventListener("online", () => updates.reconnect());
+$("#banner").addEventListener("click", (e) => {
+  if (e.target.closest("[data-retry]")) updates.reconnect();
+});
 
 // ---------- недели расписания ----------
 
@@ -318,11 +259,13 @@ const planDays = () => [0, 1, 2, 3, 4, 5].flatMap((k) => weekDays(addDays(curren
 /** Неделю показываем сразу из сохранённого, а с сайта обновляем: свежие — всегда, старые — если ещё не скачаны. */
 async function loadWeek(monday, who = state.viewing) {
   if (!api.fetchWeek) return;
+  const account = state.username;
   const map = who ? state.otherRaw : state.weekRaw;
   const key = whoKey(who, monday);
   const iso = isoDate(monday), sunday = isoDate(addDays(monday, 6));
   if (!map.has(key)) {
     const raw = await (who ? api.cachedSchedule(who.kind, who.id, iso) : api.cachedWeek(iso));
+    if (account !== state.username) return;
     if (raw) try { map.set(key, JSON.parse(raw)); renderWeekChange(); } catch {}
   }
   const recent = monday >= addDays(currentMonday(), -7);
@@ -332,6 +275,7 @@ async function loadWeek(monday, who = state.viewing) {
   if (sameWho(who, state.viewing) && +monday === +state.weekStart) renderSchedule();
   try {
     const fresh = JSON.parse(await (who ? api.fetchSchedule(who.kind, who.id, iso, sunday) : api.fetchWeek(iso, sunday)));
+    if (account !== state.username) return;
     if (!who) {
       noteChanges(monday, map.get(key), fresh);
       state.weekSeen[key] = Date.now();
@@ -401,20 +345,25 @@ function renderWeekChange() {
 }
 
 async function refreshWeeks() {
-  if (!api.fetchTeachers) return;
+  const account = state.username;
+  if (!api.fetchTeachers) return true;
   try { state.teachers = normalizeTeachers(JSON.parse(await api.fetchTeachers())); } catch {}
+  if (account !== state.username) return false;
   state.weekFetched.clear();
   const cur = currentMonday();
   await Promise.all([cur, addDays(cur, 7)].map((m) => loadWeek(m, null)));
+  if (account !== state.username || ![cur, addDays(cur, 7)].every((m) => state.weekFetched.has(isoDate(m)))) return false;
   // Между сессией и пересдачей бывает пустая неделя, например на каникулах.
   let emptyWeeks = 0;
   for (let k = 2; k <= 5; k++) {
     await loadWeek(addDays(cur, 7 * k), null);
+    if (account !== state.username) return false;
     emptyWeeks = weekLessons(weekDays(addDays(cur, 7 * k), null, false)) ? 0 : emptyWeeks + 1;
     if (emptyWeeks >= 2) break;
   }
   if (state.viewing || (state.weekStart && ![+cur, +addDays(cur, 7)].includes(+state.weekStart))) loadWeek(state.weekStart || cur);
   renderWeekChange();
+  return true;
 }
 
 // ---------- вход ----------
@@ -437,7 +386,17 @@ $("#login-form").addEventListener("submit", async (e) => {
   try {
     const user = $("#login-user").value.trim();
     await api.login(user, $("#login-pass").value);
+    if (state.username && state.username !== user) {
+      updates.stop();
+      state.study = {};
+      await feed.clear();
+      await device.clear();
+      device.render();
+      await saveSettings();
+    }
     state.username = user;
+    await device.setup().catch((err) => toast(String(err)));
+    await feed.load();
     $("#login-pass").value = "";
     $("#login").classList.add("hidden");
     $("#app").classList.remove("hidden");
@@ -461,12 +420,13 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function showView(view) {
   const prevView = state.view;
   const apply = () => {
-    if (prevView === "search" && view !== "search") cancelRoomSearch();
+    if (prevView === "search" && view !== "search") rooms.cancel();
     state.view = view;
-    const navView = view === "detail" ? "study" : ["search", "windows", "journal"].includes(view) ? "schedule" : view;
+    const navView = view === "notifications" ? "today" : view === "detail" ? "study" : ["search", "windows", "journal"].includes(view) ? "schedule" : view;
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === navView));
     $$(".view").forEach((v) => v.classList.toggle("active", v.dataset.view === view));
     if (view === "detail") renderDetail();
+    if (view === "notifications") { feed.render(); feed.load(); }
     if (view === "schedule" && state.weekStart && +state.weekStart !== +currentMonday() && !["search", "windows", "journal"].includes(prevView)) openWeek(currentMonday());
     $("#who-fab").classList.toggle("hidden", view !== "schedule");
     closeWhoSheet();
@@ -746,7 +706,9 @@ function renderSync() {
 
   const banner = $("#banner");
   banner.classList.toggle("hidden", !state.syncError);
-  banner.textContent = state.syncError ? `${state.syncError} Показываю сохранённые данные.` : "";
+  const last = state.lastSync ? " Последнее обновление " + new Date(state.lastSync).toLocaleString("ru-RU", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) + "." : "";
+  banner.html = state.syncError ? `${esc(state.syncError)} Данные могут устареть.${esc(last)}
+    <button class="link" data-retry ${state.syncing ? "disabled" : ""}>${state.syncing ? "Обновляю…" : "Повторить"}</button>` : "";
 }
 
 // ---------- рендер: сегодня ----------
@@ -770,6 +732,7 @@ function renderToday(now = new Date()) {
   // следующая пара
   const n = nextLesson(state.days, now);
   renderExams(now);
+  device.updateWidget();
   const nc = $("#next-card");
   if (!n) {
     nc.html = `<div class="next-label">Пары</div><div class="next-title">${state.days.length ? "На ближайшие дни пар нет" : "Расписание ещё не загружено"}</div>`;
@@ -1071,106 +1034,9 @@ document.addEventListener("click", (e) => {
 const SEARCH_ICO = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
 const myProfile = () => normalizeProfile(study("getChoosenCourses"));
 
-const loadRoomWeek = roomLoader(api);
-let roomRequest, roomResult;
-
-function cancelRoomSearch() {
-  if (roomResult?.progress) roomResult = null;
-  roomRequest?.abort();
-  roomRequest = null;
-  $("#room-form button").disabled = false;
-}
-
-function renderRoomSearch() {
-  const faculty = $("#room-faculty");
-  const mine = myProfile()?.faculty?.toLowerCase();
-  faculty.html = '<option value="">Выбери факультет</option>' + state.search.faculties.map((f) =>
-    `<option value="${esc(f.id)}"${mine === f.title.toLowerCase() ? " selected" : ""}>${esc(f.title)}</option>`).join("");
-  if (!$("#room-date").value) $("#room-date").value = isoDate(new Date());
-  if (roomRequest && !roomResult) return;
-  renderRoomResults();
-}
-
-function renderRoomResults() {
-  const body = $("#search-body");
-  if (!roomResult) { body.html = ""; return; }
-  const { date, number, schedules, incomplete, stale } = roomResult;
-  const now = new Date();
-  const today = sameDay(date, now);
-  const onlyNow = today && roomResult.onlyNow;
-  const all = roomLessons(schedules, date, number, now);
-  const lessons = onlyNow ? all.filter((l) => l.status === "now") : all;
-  const toggle = today && all.length && !roomRequest ? `<div class="seg seg-wide" role="group" aria-label="Время занятия">
-    <button class="seg-btn ${onlyNow ? "" : "active"}" data-room-time="all" aria-pressed="${!onlyNow}">Весь день</button>
-    <button class="seg-btn ${onlyNow ? "active" : ""}" data-room-time="now" aria-pressed="${!!onlyNow}">Сейчас</button>
-  </div>` : "";
-  const addresses = new Map();
-  for (const l of lessons) {
-    if (!addresses.has(l.address)) addresses.set(l.address, []);
-    addresses.get(l.address).push(l);
-  }
-  const warnings = [
-    incomplete && "Часть расписаний не загрузилась. Список может быть неполным.",
-    stale && "Есть сохранённые расписания. Данные могли измениться.",
-  ].filter(Boolean);
-  const empty = onlyNow ? "Сейчас в этом расписании пары нет." : warnings.length ? "В доступных данных пар не найдено."
-    : schedules.length ? "На эту дату в расписании факультета пар здесь нет." : "Нет дневных групп для поиска.";
-  const loading = roomRequest ? `<p class="muted small" role="status">Проверяю расписание групп · ${roomResult.progress}</p>` : "";
-  body.html = loading + toggle + warnings.map((msg) => `<p class="warn small">${msg}</p>`).join("") +
-    (!lessons.length ? (loading ? "" : `<div class="empty">${empty}</div>`) : [...addresses].map(([address, slots]) => {
-      const next = sameDay(date, now) && slots.find((l) => l.status === "later");
-      return `<div class="sem-title"><span>${esc(address || "Адрес не указан")}</span><span>ауд. ${esc(slots[0].room)}</span></div>
-        <div class="list">${slots.map((l) => {
-          const teacher = esc(l.teacher || "Преподаватель не указан");
-          const status = l.status === "now" ? '<span class="ok">Сейчас</span>' : l === next ? '<span class="accent">Следующая</span>' : "";
-          return `<article class="room-slot ${l.status}">
-            <div class="room-time">${esc(l.start)}–${esc(l.end)}${status}</div>
-            <div class="row-title">${esc(l.title)}</div>
-            <div class="row-sub">${esc([l.type, ...l.groups].filter(Boolean).join(" · "))}</div>
-            ${state.teachers.has(l.teacherId) ? `<button data-open-teacher="${esc(l.teacherId)}" class="small">${teacher} ›</button>` : `<span class="small">${teacher}</span>`}
-          </article>`;
-        }).join("")}</div>`;
-    }).join(""));
-}
-
-$("#room-form").addEventListener("input", () => {
-  cancelRoomSearch();
-  roomResult = null;
-  $("#search-body").html = "";
-});
-
-$("#room-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const number = $("#room-number").value.trim();
-  const date = parseIsoDate($("#room-date").value);
-  if (!number || roomRequest) return;
-  const body = $("#search-body");
-  roomResult = null;
-  roomRequest = new AbortController();
-  const { signal } = roomRequest;
-  $("#room-form button").disabled = true;
-  body.html = '<div class="empty">Загружаю группы…</div>';
-  try {
-    const result = await loadRoomWeek($("#room-faculty").value, date, state.teachers, signal, (n, total, schedules) => {
-      roomResult = { date, number, schedules, progress: n + " из " + total };
-      renderRoomResults();
-    });
-    if (!signal.aborted) roomResult = { ...result, date, number };
-  } catch {
-    if (!signal.aborted) {
-      roomResult = null;
-      body.html = '<div class="empty">Не удалось загрузить расписание. Попробуй ещё раз.</div>';
-    }
-  } finally {
-    if (!signal.aborted) {
-      cancelRoomSearch();
-      if (roomResult) renderRoomSearch();
-    }
-  }
-});
-
+const rooms = roomsPresenter({ view: roomsView(), loadWeek: roomLoader(api), teachers: () => state.teachers });
 function refreshRoomStatus() {
-  if (state.view === "search" && state.search.tab === "room" && roomResult) renderRoomResults();
+  if (state.view === "search" && state.search.tab === "room") rooms.render();
 }
 
 async function loadFaculties() {
@@ -1214,7 +1080,7 @@ function renderSearch() {
     if (!S.error) loadFaculties();
     return;
   }
-  if (isRoom) return renderRoomSearch();
+  if (isRoom) return rooms.open(S.faculties, myProfile()?.faculty);
   const input = $("#search-input");
   input.placeholder = { student: "Логин, например Ivanov_II_25", group: "Группа, например ЭУ-24", teacher: "Фамилия преподавателя" }[S.tab];
   const body = $("#search-body");
@@ -1279,7 +1145,7 @@ $("#search-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tab]");
   if (!b) return;
   if (state.search.tab === b.dataset.tab) return;
-  cancelRoomSearch();
+  rooms.cancel();
   state.search.tab = b.dataset.tab;
   state.search.query = "";
   $("#search-input").value = "";
@@ -1305,11 +1171,6 @@ $("#search-form").addEventListener("submit", async (e) => {
 $("#search-body").addEventListener("click", (e) => {
   const S = state.search;
   if (e.target.closest("[data-retry-faculties]")) { S.error = ""; return renderSearch(); }
-  const time = e.target.closest("[data-room-time]");
-  if (time && roomResult) {
-    roomResult.onlyNow = time.dataset.roomTime === "now";
-    return renderRoomResults();
-  }
   const f = e.target.closest("[data-faculty]");
   if (f) return openFaculty(f.dataset.faculty);
   const sp = e.target.closest("[data-spec]");
@@ -1747,8 +1608,15 @@ for (const [id, key] of [["#limit-input", "limit"], ["#month-limit-input", "mont
   });
 }
 $("#logout-btn").addEventListener("click", async () => {
+  updates.stop();
+  state.username = null;
+  await device.clear().catch(() => {});
   await api.logout();
-  state.skips = []; state.days = []; state.lastSync = null; state.username = null;
+  state.study = {};
+  await Promise.all([feed.clear(), saveSettings()]);
+  device.render();
+  $("#detail-body").html = "";
+  state.skips = []; state.days = []; state.lastSync = null;
   state.cabinetRaw = null; state.weekRaw.clear(); state.weekFetched.clear(); state.weekStart = null;
   state.otherRaw.clear(); state.viewing = null; state.favorites = []; state.changes = {}; state.weekSeen = {}; state.skipMarks = [];
   state.perf.clear(); state.perfIndex.clear();
@@ -1822,6 +1690,16 @@ async function initSync() {
   renderSyncCard();
   runSync(true);
 }
+
+$$("[data-feedback]").forEach((b) => b.onclick = () => {
+  const bug = b.dataset.feedback === "bug";
+  const draft = new URLSearchParams({
+    title: bug ? "Ошибка — " : "Отзыв о UniTrack",
+    body: bug ? "Устройство и версия UniTrack\n\nКак повторить\n\nЧто ожидалось\n\nЧто произошло\n"
+      : "Моя оценка от 1 до 5 — \n\nЧто удобно\n\nЧто можно улучшить\n",
+  });
+  openExternal("https://github.com/OsirisDev001/unitrack/issues/new?" + draft);
+});
 
 // ---------- Учёба ----------
 
@@ -1930,103 +1808,10 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-go-detail]");
   if (!t) return;
   state.detail = t.dataset.goDetail;
-  if (state.detail === "progress") state.progressPane = "session";
+  if (state.detail === "progress") progress.reset();
   if (state.view === "detail") renderDetail();
   else go("detail");
 });
-
-function semesterLabel(n) {
-  return n ? `${n}-й семестр · ${Math.ceil(n / 2)}-й курс` : "Семестр не указан";
-}
-
-function sessionSummary(s) {
-  return [
-    s.failed && `<span class="danger">Не сдано ${s.failed}</span>`,
-    s.pending && `Без итога ${s.pending}`,
-    s.avg !== null && `Средний балл ${s.avg.toFixed(2)}`,
-  ].filter(Boolean).join(" · ") || "Всё сдано";
-}
-
-function gradeHTML(status, num) {
-  const cls = num !== null ? `g${num}` : status;
-  const symbol = num ?? (status === "passed" ? "✓" : status === "failed" ? "×" : "—");
-  return `<div class="grade ${cls}">${symbol}</div>`;
-}
-
-const examWhen = (n) => (n === 0 ? "сегодня" : n === 1 ? "завтра" : `через ${n} ${n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней"}`);
-
-function retakeHTML(retake) {
-  if (!retake) return "";
-  const where = [retake.room && `ауд. ${retake.room}`, retake.address].filter(Boolean).join(", ");
-  return `<div class="row-end retake"><small>Пересдача</small>
-    <b>${fmtDay(retake.date, { day: "numeric", month: "short" })}${retake.time ? " · " + esc(retake.time) : ""}</b>
-    <small>${examWhen(retake.daysLeft)}</small></div>
-    ${where ? `<div class="retake-place muted small">${esc(where)}</div>` : ""}`;
-}
-
-function sessionRow(i, retake) {
-  const result = i.gradeNum === null ? i.grade || "Нет результата" : i.status === "failed" ? "Не сдано" : "Сдано";
-  const info = [i.kind, result, fmtDay(i.date, { day: "numeric", month: "short" }), i.teacher];
-  return `<div class="row-item result-row">
-    ${gradeHTML(i.status, i.gradeNum)}
-    <div><div class="row-title">${esc(i.subject)}</div>
-      <div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div>
-      ${i.attempts.length > 1 ? `<details class="row-sub attempts"><summary>Попытки (${i.attempts.length})</summary>
-        ${i.attempts.map((a) => `<div>${fmtDay(a.date)} · ${esc(a.grade || "Нет результата")}</div>`).join("")}</details>` : ""}
-    </div>
-    ${retakeHTML(retake)}
-  </div>`;
-}
-
-function workRow(i) {
-  const showHistory = i.attempts.length > 1 || (i.attempts.length === 1 && i.attempts[0].result !== i.result);
-  const info = [i.kind, i.gradeNum === null && (i.result || "Нет оценки"), !showHistory && i.attempts[0]?.date];
-  return `<div class="row-item result-row">
-    <div class="grade">${i.gradeNum ?? "·"}</div>
-    <div><div class="row-title">${esc(i.subject)}</div>
-      <div class="row-sub">${esc(info.filter(Boolean).join(" · "))}</div>
-      ${showHistory ? `<details class="row-sub attempts"><summary>Записи аттестации</summary>
-        ${i.attempts.map((a) => `<div>${esc([a.n + "-я", a.date, a.result].filter(Boolean).join(" · "))}</div>`).join("")}</details>` : ""}
-    </div>
-  </div>`;
-}
-
-function progressHTML(now) {
-  const { sessions, current, work } = studyResults(state.study, now);
-  const retakes = scheduledRetakes(current?.items || [], publishedDays(now), now);
-  const upcoming = retakes.filter((r) => !r.item);
-  return `<div class="seg progress-tabs" role="group" aria-label="Успеваемость">
-      <button class="seg-btn" data-seg="session">Сессия</button>
-      <button class="seg-btn" data-seg="work">Работа за семестр</button>
-    </div>
-    <div data-pane="session">
-      <p class="muted small">Зачёты и экзамены из раздела «Успеваемость» ГрГУ.</p>
-      ${upcoming.length ? `<div class="sem-title">Пересдачи в расписании</div>
-        <div class="list">${upcoming.map((r) => `<div class="row-item result-row">
-          <div class="grade">·</div><div class="row-title">${esc(r.subject)}</div>${retakeHTML(r)}
-        </div>`).join("")}</div>` : ""}
-      ${!current && !upcoming.length ? '<p class="muted small">Итогов текущей сессии пока нет.</p>' : ""}
-      ${sessions.map((s) => `
-        <div class="sem-title"><span>${esc(s.label)}</span>
-          ${s === current ? `<span>Сдано ${s.passed} из ${s.items.length}</span>` : ""}
-        </div>
-        ${s === current ? `<div class="session-summary muted small">${sessionSummary(s)}</div>`
-          : s.avg !== null ? `<div class="session-summary muted small">Средний балл ${s.avg.toFixed(2)}</div>` : ""}
-        <div class="list">${s.items.map((i) => sessionRow(i, retakes.find((r) => r.item === i))).join("")}</div>`).join("")}
-    </div>
-    <div data-pane="work">
-      <p class="muted small">«Текущая аттестация» ГрГУ. Эти оценки не входят в сводку сессии.</p>
-      ${work.map((g) => `
-        <div class="sem-title"><span>${semesterLabel(g.semester)}</span>${g.avg !== null ? `<span>средний <b class="accent">${g.avg.toFixed(2)}</b></span>` : ""}</div>
-        <div class="list">${g.items.map(workRow).join("")}</div>`).join("") || '<div class="empty">Оценок за семестр пока нет.</div>'}
-    </div>`;
-}
-
-function updateProgress(now) {
-  const body = $("#detail-body");
-  body.html = progressHTML(now);
-  showProgressPane();
-}
 
 function renderDetail(now = new Date()) {
   const key = state.detail;
@@ -2050,7 +1835,7 @@ function renderDetail(now = new Date()) {
             </button>`).join("")}</div>
         </details>`).join("")).join("");
   } else if (key === "progress") {
-    updateProgress(now);
+    progress.render(state.study, publishedDays(now), now);
   } else if (key === "rating") {
     const r = normalizeRating(study("getStatistics"));
     body.html = r ? `<div class="card hero-num rise">
@@ -2104,24 +1889,6 @@ function renderDetail(now = new Date()) {
 document.addEventListener("click", (e) => {
   const u = e.target.closest("[data-url]");
   if (u) { openExternal(u.dataset.url); toast("Открываю в браузере…"); }
-});
-
-function showProgressPane() {
-  const root = $("#detail-body");
-  $$("[data-seg]", root).forEach((button) => {
-    const active = button.dataset.seg === state.progressPane;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  $$("[data-pane]", root).forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== state.progressPane));
-}
-
-$("#detail-body").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-seg]");
-  if (!b) return;
-  state.progressPane = b.dataset.seg;
-  showProgressPane();
-  animateIn($(`[data-pane="${state.progressPane}"]`));
 });
 
 // ---------- обновления ----------
@@ -2204,11 +1971,16 @@ function renderExams(now = new Date()) {
   card.classList.toggle("hidden", !list.length);
   if (!list.length) return;
   const days = (d) => Math.round((new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  card.html = `<div class="card-head"><h2>Зачёты и экзамены</h2><span class="muted small">${list.length}</span></div>
-    <div class="exam-list">${list.map(({ d, l }) => `<div class="exam-row">
+  const row = ({ d, l }) => `<div class="exam-row">
       <div class="exam-when"><b>${esc(fmtDay(d.date, { day: "numeric", month: "short" }))}</b><span>${esc(examWhen(days(d)))}</span></div>
       <div class="exam-what"><b>${esc(l.title)}</b><span class="muted small">${esc(examWord(l.type))} · ${esc(l.start)}${l.room ? ` · ауд. ${esc(l.room)}` : ""}${l.teacher ? ` · ${esc(l.teacher)}` : ""}</span></div>
-    </div>`).join("")}</div>`;
+    </div>`;
+  const expanded = card.querySelector("details")?.open;
+  card.html = `<div class="card-head"><h2>Сессия</h2><button class="link" data-go-detail="progress">Итоги →</button></div>
+    ${row(list[0])}
+    ${list.length > 1 ? `<details class="exam-more"><summary>Ещё на неделе · ${list.length-1}</summary>
+    <div class="exam-list">${list.slice(1).map(row).join("")}</div></details>` : ""}`;
+  if (expanded && card.querySelector("details")) card.querySelector("details").open = true;
 }
 
 // ---------- напоминания о задачах (Android) ----------
@@ -2305,6 +2077,7 @@ function applyTheme() {
   if (cards === "soft") delete document.documentElement.dataset.cards;
   else document.documentElement.dataset.cards = cards;
   try { localStorage.setItem("unitrack_theme_applied", id); localStorage.setItem("unitrack_cards_applied", cards); } catch {}
+  device.updateWidget();
   const light = id.startsWith("light");
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", light ? "light" : "dark");
 }
@@ -2395,6 +2168,35 @@ function renderAll() {
   renderStudy(now);
 }
 
+// Связываем экраны с данными только здесь. Презентеры не зависят от DOM и Tauri.
+const progress = progressPresenter(progressView(animateIn), state.perf);
+const phoneSettings = phone.available || !tauri;
+const feed = notificationsPresenter({
+  view: notificationsView(phoneSettings, () => {
+    go("settings");
+    requestAnimationFrame(() => $("#phone-card").scrollIntoView({ block: "center" }));
+  }),
+  store: gradeStore, account: () => state.username, visible: () => state.view === "notifications",
+});
+const updates = refreshPresenter({
+  api, state, studyMethods: STUDY_METHODS, weeks: refreshWeeks, history: feed.load,
+  view: {
+    status: renderSync, login: showLogin,
+    active: () => !document.hidden, loggedIn: () => $("#login").classList.contains("hidden"),
+    content() { rebuildDays(); renderAll(); },
+    study() {
+      renderStudy();
+      renderToday();
+      if (state.view === "detail") renderDetail();
+    },
+    courses: () => loadPerformance(true),
+  },
+});
+const device = phonePresenter({
+  view: phoneView(THEMES, phoneSettings, toast), phone, settings: state.settings,
+  save: saveSettings, loggedIn: () => !!state.username, refresh, days: publishedDays,
+});
+
 async function boot() {
   history.replaceState({ view: "today" }, "");
   await loadLocal();
@@ -2414,26 +2216,31 @@ async function boot() {
   await initSync();
   initUpdates();
   state.username = await api.savedUsername();
+  device.render();
+  await device.setup().catch((err) => toast(String(err)));
   showView("today");
   if (!state.username) return showLogin();
   $("#app").classList.remove("hidden");
-  await loadCache();
+  await Promise.all([loadCache(), feed.load()]);
   renderAll();
   requestAnimationFrame(() => { movePill(); animateIn($(".view.active")); });
   refresh();
 }
 
-function refreshRetakes() {
-  if (state.view === "detail" && state.detail === "progress") updateProgress(new Date());
+function refreshRetakes(now = new Date()) {
+  if (state.view === "detail" && state.detail === "progress") progress.render(state.study, publishedDays(now), now);
 }
 
 setInterval(() => { if (!document.hidden) { renderToday(); renderSync(); refreshRetakes(); refreshRoomStatus(); } }, 30_000);
 setInterval(() => { if (!document.hidden && state.username) refresh(); }, 30 * 60_000);
 setInterval(() => { if (!document.hidden) runSync(true); }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) { refreshRetakes(); refreshRoomStatus(); }
+  if (!document.hidden) {
+    refreshRetakes(); refreshRoomStatus();
+    if (state.username) feed.load();
+  }
   if (!document.hidden) runSync(true);
-  if (!document.hidden && state.username && (!state.lastSync || Date.now() - state.lastSync > 15 * 60_000)) refresh();
+  if (!document.hidden && state.username && (state.syncError || !state.lastSync || Date.now() - state.lastSync > 15 * 60_000)) refresh();
 });
 
 boot();

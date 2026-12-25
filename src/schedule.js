@@ -325,3 +325,13 @@ export function predictLessonNumbers(lessons, journal) {
 
 /** Зачёт, экзамен или консультация перед экзаменом. */
 export const isExam = (type) => ["зач", "экз", "конс"].includes(kindOf(type));
+
+/** Виджет получает только опубликованное личное расписание, без учётных данных. */
+export function widgetLessons(days, now) {
+  return days.filter((d) => !d.forecast).flatMap((d) => d.lessons.filter((l) => !l.forecast).map((l) => ({
+    start: new Date(d.date).setMinutes(l.startMin),
+    end: new Date(d.date).setMinutes(l.endMin),
+    title: l.title, time: l.start + "–" + l.end,
+    place: [l.room && "ауд. " + l.room, l.address].filter(Boolean).join(" · ") || l.type,
+  }))).filter((l) => l.end > now && l.start < l.end).sort((a,b) => a.start - b.start).slice(0, 60);
+}

@@ -54,7 +54,13 @@
             <p class="eyebrow" id="today-date"></p>
             <h1 id="today-title">Сегодня</h1>
           </div>
+          <div class="head-actions">
+          <button class="icon-btn" data-go="notifications" aria-label="Уведомления об оценках">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 21h4"/></svg>
+            <i id="grade-dot" class="dot hidden"></i>
+          </button>
           <button class="icon-btn mobile-only" data-go="settings" aria-label="Настройки"><span class="ico ico-gear"></span><i class="dot hidden" id="update-dot-m"></i></button>
+          </div>
         </header>
         <button class="upd-banner hidden" id="upd-banner" type="button"></button>
         <button class="chg-banner hidden" id="chg-banner-today" type="button"></button>
@@ -188,6 +194,21 @@
         <div id="detail-body"></div>
       </section>
 
+      <section class="view" data-view="notifications">
+        <header class="view-head"><div class="with-back">
+          <button class="icon-btn" data-go="today" aria-label="Назад"><span class="ico ico-back"></span></button>
+          <h1>Уведомления</h1>
+        </div></header>
+        <div class="seg seg-wide" id="grade-tabs">
+          <button class="seg-btn" data-feed="all">Все</button>
+          <button class="seg-btn" data-feed="getAttestation">Семестр</button>
+          <button class="seg-btn" data-feed="getProgress">Сессия</button>
+        </div>
+        <div id="grade-feed"></div>
+        <p class="muted small" id="grade-checked"></p>
+        <button class="link hidden" id="feed-settings">Настроить уведомления Android →</button>
+      </section>
+
       <!-- Настройки -->
       <section class="view" data-view="settings">
         <header class="view-head"><h1>Настройки</h1></header>
@@ -201,6 +222,13 @@
           <div class="card-head"><h2>Иконка приложения</h2><span class="muted small" id="icon-name"></span></div>
           <div class="icon-grid" id="icon-grid"></div>
           <p class="muted small" id="icon-note"></p>
+        </article>
+        <article class="card stack rise hidden" id="phone-card">
+          <h2>Оценки и сеть</h2>
+          <label class="phone-option">Уведомления об оценках<input type="checkbox" id="grade-notify" /></label>
+          <p class="muted small">Проверять работу за семестр и итоги сессии примерно раз в 15 минут. Android может отложить проверку. На экране телефона будут видны предмет и оценка.</p>
+          <label class="phone-option">ГрГУ без VPN<input type="checkbox" id="direct-network" /></label>
+          <p class="muted small">Только для запросов к ГрГУ. Университет увидит твой обычный IP. Нужна доступная сеть Wi-Fi или мобильный интернет. VPN может запрещать прямые подключения.</p>
         </article>
         <article class="card stack rise hidden" id="remind-card">
           <div class="card-head"><h2>Напоминания о задачах</h2><span class="muted small" id="remind-name"></span></div>
@@ -237,6 +265,14 @@
             <label class="lim-val">часов <input id="month-limit-input" type="number" min="1" max="200" step="1" /></label></div>
         </article>
         <article class="card stack rise">
+          <h2>Обратная связь</h2>
+          <div class="chips">
+            <button type="button" class="pchip" data-feedback="bug">Сообщить об ошибке ↗</button>
+            <button type="button" class="pchip" data-feedback="review">Оценить UniTrack ↗</button>
+          </div>
+          <p class="muted small">Откроется черновик на GitHub. Отзывы публичные. Скрой личные данные на скриншотах.</p>
+        </article>
+        <article class="card stack rise">
           <h2>Аккаунт</h2>
           <p class="muted small" id="account-line"></p>
           <div><button class="btn btn-danger btn-sm" id="logout-btn">Выйти из аккаунта</button></div>
@@ -259,6 +295,22 @@
   <div class="toast hidden" id="toast" role="status"></div>
 
   <!-- Редактор задачи -->
+  <dialog id="calc-dialog" aria-labelledby="calc-title">
+    <form method="dialog" class="stack">
+      <div class="card-head"><h2 id="calc-title">Расчёт оценки</h2><button class="btn btn-sm" aria-label="Закрыть" formnovalidate>Готово</button></div>
+      <label>Предмет<select id="calc-subject"></select></label>
+      <small id="calc-known" class="muted hidden"></small>
+      <div class="row2">
+        <label>Семестр · 40%<input type="number" min="1" max="10" inputmode="numeric" id="calc-work" placeholder="1–10" /></label>
+        <label>Экзамен · 60%<input type="number" min="1" max="10" inputmode="numeric" id="calc-exam" placeholder="1–10" /></label>
+      </div>
+      <output id="calc-out" aria-live="polite"></output>
+      <label>Хочу получить в итоге<select id="calc-goal"></select></label>
+      <output id="calc-min" aria-live="polite"></output>
+      <small class="muted">Примерный расчёт с округлением до целого. Допуск и итоговую оценку определяет ГрГУ.</small>
+    </form>
+  </dialog>
+
   <dialog id="skip-dialog">
     <form method="dialog">
       <h2>Пропущенная пара</h2>
