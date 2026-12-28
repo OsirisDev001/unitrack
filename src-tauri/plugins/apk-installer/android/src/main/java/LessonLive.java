@@ -7,11 +7,10 @@ import android.os.Build;
 import android.provider.Settings;
 import org.json.*;
 
-// Система ведёт обратный отсчёт. Приложение просыпается только при смене этапа.
 public final class LessonLive extends BroadcastReceiver {
     private static final String CHANNEL = "lesson_timer";
-    private static final int ID = 40720;
-    private static final long LEAD = 15 * 60_000L;
+    static final int ID = 40720;
+    private static final long LEAD = LessonClock.LEAD;
 
     @Override public void onReceive(Context c, Intent intent) {
         refresh(c);
@@ -35,87 +34,131 @@ public final class LessonLive extends BroadcastReceiver {
         c.startActivity(details);
     }
 
-    static synchronized void refresh(Context c) {
-        SharedPreferences prefs = Phone.prefs(c);
+    // Все события, включая изменения из WebView, сериализуются на основном потоке.
+    static void refresh(Context context) {
+        Context c = context.getApplicationContext();
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            new android.os.Handler(c.getMainLooper()).post(() -> refresh(c));
+            return;
+        }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        Snapshot snapshot = read(c, nm);
+        if (LessonTicker.active != null) {
+            LessonTicker.active.apply(snapshot);
+            return;
+        }
+        if (snapshot != null && snapshot.promote) {
+            try {
+                c.startForegroundService(new Intent(c, LessonTicker.class));
+                return;
+            } catch (IllegalStateException | SecurityException denied) {
+                // Android может запретить старт из фона после неточного будильника.
+            }
+        }
+        standard(nm, snapshot);
+    }
+
+    static void standard(NotificationManager nm, Snapshot snapshot) {
+        if (snapshot == null) nm.cancel(CHANNEL, ID);
+        else try {
+            nm.notify(CHANNEL, ID, snapshot.notification(false));
+        } catch (SecurityException denied) {
+            nm.cancel(CHANNEL, ID);
+        }
+    }
+
+    static Snapshot read(Context c, NotificationManager nm) {
+        SharedPreferences prefs = Phone.prefs(c);
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         PendingIntent tick = PendingIntent.getBroadcast(c, ID, new Intent(c, LessonLive.class),
             PendingIntent.FLAG_IMMUTABLE);
         alarms.cancel(tick);
-        if (!prefs.getBoolean("live", false) || !nm.areNotificationsEnabled()) {
-            nm.cancel(CHANNEL, ID);
-            return;
+        if (!prefs.getBoolean("live", false) || !nm.areNotificationsEnabled()) return null;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = nm.getNotificationChannel(CHANNEL);
+            if (channel == null) {
+                channel = new NotificationChannel(CHANNEL, "Таймер пары", NotificationManager.IMPORTANCE_LOW);
+                channel.setSound(null, null);
+                nm.createNotificationChannel(channel);
+            } else if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
         }
-        long now = System.currentTimeMillis();
         JSONArray lessons;
         try {
             lessons = new JSONObject(prefs.getString("lesson", "{}")).optJSONArray("lessons");
-        } catch (JSONException e) {
-            lessons = null;
-        }
-        // В кэше виджета пары по времени, экзамены на несколько пар уже объединены.
+        } catch (JSONException e) { return null; }
+        long now = System.currentTimeMillis();
         for (int i = 0; lessons != null && i < lessons.length(); i++) {
             JSONObject lesson = lessons.optJSONObject(i);
             if (lesson == null) continue;
             long start = lesson.optLong("start"), end = lesson.optLong("end");
-            long next = nextChange(now, start, end);
-            if (next == 0) continue;
-            // Не запрашиваем специальное разрешение на точные будильники.
-            if (Build.VERSION.SDK_INT < 31) {
-                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, tick);
-            } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, tick);
+            if (start <= 0 || start >= end || now >= end) continue;
+            if (now < start - LEAD) {
+                schedule(alarms, start - LEAD, tick);
+                return null;
             }
-            if (next < start) break;
-            show(c, nm, lesson, next == end, next);
-            return;
+            JSONObject next = lessons.optJSONObject(i + 1);
+            LessonClock clock = LessonClock.at(now, start, end,
+                lesson.optLong("breakStart"), lesson.optLong("breakEnd"), lesson.optString("room").trim(),
+                next == null ? 0 : next.optLong("start"), next == null ? "" : next.optString("room").trim());
+            schedule(alarms, clock.change, tick);
+            return new Snapshot(c, lesson, clock, Build.VERSION.SDK_INT >= 36 && nm.canPostPromotedNotifications());
         }
-        nm.cancel(CHANNEL, ID);
+        return null;
     }
 
-    static long nextChange(long now, long start, long end) {
-        if (start <= 0 || start >= end || now >= end) return 0;
-        if (now < start - LEAD) return start - LEAD;
-        return now < start ? start : end;
+    private static void schedule(AlarmManager alarms, long when, PendingIntent tick) {
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, tick);
+                return;
+            } catch (SecurityException revoked) { /* Разрешение могло измениться. */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, tick);
     }
 
-    @SuppressWarnings("deprecation")
-    private static void show(Context c, NotificationManager nm, JSONObject lesson,
-                             boolean current, long target) {
-        Notification.Builder b;
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Таймер пары",
-                NotificationManager.IMPORTANCE_LOW);
-            channel.setSound(null, null);
-            nm.createNotificationChannel(channel);
-            b = new Notification.Builder(c, CHANNEL).setTimeoutAfter(Math.max(1, target - System.currentTimeMillis()));
-        } else {
-            b = new Notification.Builder(c).setPriority(Notification.PRIORITY_LOW);
-        }
-        Intent open = new Intent("by.tomashevich.unitrack.schedule")
-            .setClassName(c, "by.tomashevich.unitrack.MainActivity")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        b.setContentIntent(PendingIntent.getActivity(c, ID, open,
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        String place = lesson.optString("place");
-        String detail = lesson.optString("time") + (place.isEmpty() ? "" : " · " + place);
-        String title = (current ? "До конца" : "До начала") + " · " + lesson.optString("title");
-        b.setSmallIcon(R.drawable.ic_stat_unitrack).setContentTitle(title).setContentText(detail)
-            .setWhen(target).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-            .setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE);
-        if (Build.VERSION.SDK_INT >= 36 && nm.canPostPromotedNotifications()) {
-            // Ключ AndroidX NotificationCompat. Именованная константа появилась в SDK 36.1.
-            b.getExtras().putBoolean("android.requestPromotedOngoing", true);
-            String room = lesson.optString("room").trim();
-            if (!current && room.matches("[0-9][0-9А-Яа-яA-Za-z-]{0,4}")) {
-                b.setShortCriticalText("№" + room);
+    static final class Snapshot {
+        final LessonClock clock;
+        final boolean promote;
+        final Notification.Builder builder;
+
+        @SuppressWarnings("deprecation")
+        Snapshot(Context c, JSONObject lesson, LessonClock clock, boolean promote) {
+            this.clock = clock;
+            this.promote = promote;
+            builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL)
+                : new Notification.Builder(c).setPriority(Notification.PRIORITY_LOW);
+            Intent open = new Intent("by.tomashevich.unitrack.schedule")
+                .setClassName(c, "by.tomashevich.unitrack.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            String place = lesson.optString("place");
+            String detail = lesson.optString("time") + (place.isEmpty() ? "" : " · " + place);
+            int icon;
+            switch (clock.phase) {
+                case BEFORE: icon = R.drawable.lesson_pin; detail = "До начала · " + detail; break;
+                case BREAK: icon = R.drawable.lesson_cup; detail = "Перерыв · " + detail; break;
+                case FINAL:
+                    icon = R.drawable.lesson_sand;
+                    if (!clock.room.isEmpty()) detail = "Далее ауд. " + clock.room + " · " + detail;
+                    break;
+                default: icon = R.drawable.lesson_timer;
             }
+            builder.setContentIntent(PendingIntent.getActivity(c, ID, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .setSmallIcon(icon).setContentTitle(lesson.optString("title")).setContentText(detail)
+                .setWhen(clock.target).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+                .setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE);
         }
-        try {
-            nm.notify(CHANNEL, ID, b.build());
-        } catch (SecurityException ignored) {
-            // Пользователь мог отозвать разрешение между проверкой и публикацией.
-            nm.cancel(CHANNEL, ID);
+
+        Notification notification(boolean ticking) {
+            long now = System.currentTimeMillis();
+            if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(Math.max(1, clock.target - now));
+            if (promote && Build.VERSION.SDK_INT >= 36) {
+                builder.getExtras().putBoolean("android.requestPromotedOngoing", true);
+                builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+                builder.setShortCriticalText(ticking ? clock.label(now)
+                    : "до " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(clock.target));
+            }
+            return builder.build();
         }
     }
 }

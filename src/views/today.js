@@ -1,6 +1,6 @@
 import { $, esc, fmtDay } from "./dom.js";
 import { lessonPhase, HALF, BREAK, sameDay, pluralHours, pluralPairs } from "../logic.js";
-import { kindOf, slotLabel } from "../schedule.js";
+import { isAssessment, kindOf, slotLabel } from "../schedule.js";
 import { ringLevel, ringHTML, attendanceLines } from "./attendance.js";
 import { examWord, lessonTemplates, typeTag } from "./lessons.js";
 import { examWhen } from "./progress.js";
@@ -63,7 +63,7 @@ export function show({ now, changes, n, exams, s, loaded, today, lessons, hot, b
     const cur = now.getHours() * 60 + now.getMinutes();
     let label, big = "", bar = "";
     if (isNow) {
-      const { phase } = lessonPhase(l, cur);
+      const phase = isAssessment(l) ? "whole" : lessonPhase(l, cur).phase;
       const len = l.endMin - l.startMin;
       const left = l.endMin - cur;
       const pct = Math.round(((cur - l.startMin) / len) * 100);

@@ -335,3 +335,31 @@ test("разные условия сдачи, пересдачи, обычные
   }
   assert.equal(groupAssessments([a, { ...a, type: "лек." }, b]).length, 3);
 });
+
+test("офлайн из кеша недели восстанавливаются перерыв пары и непрерывный зачёт", async () => {
+  const { loadCache } = await import("../src/models/cache.js");
+  const { createState } = await import("../src/models/state.js");
+  const { calendarModel } = await import("../src/models/calendar.js");
+  const { isoDate, mondayOf } = await import("../src/logic.js");
+  const state = createState();
+  const calendar = calendarModel({ state });
+  const monday = mondayOf(new Date());
+  const offline = async () => { throw new Error("offline"); };
+  const api = {
+    cached: offline, cachedTeachers: offline, fetchWeek: offline,
+    async cachedWeek(date) {
+      if (date !== isoDate(monday)) return offline();
+      return JSON.stringify({ days: [{ date, lessons: [
+        L("09:00", "10:25", "Сети", "лек."),
+        L("11:40", "13:05", "Физика", "Зачёт"),
+      ] }] });
+    },
+  };
+  assert.equal(calendar.widgetDays(monday), null);
+  await loadCache(api, state, calendar, { loadPerformance() {} });
+  const [lesson, exam] = widgetLessons(calendar.widgetDays(monday), monday);
+  assert.equal(lesson.breakStart, lesson.start + 40 * 60000);
+  assert.equal(lesson.breakEnd, lesson.start + 45 * 60000);
+  assert.equal(exam.breakStart, undefined);
+  assert.equal(exam.breakEnd, undefined);
+});

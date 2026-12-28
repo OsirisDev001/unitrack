@@ -35,6 +35,12 @@ public final class Phone {
                 init(c);
                 LessonLive.refresh(c);
                 break;
+            case "alarmSettings":
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    c.startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:" + c.getPackageName())));
+                }
+                break;
             case "liveSettings":
                 LessonLive.openSettings(c);
                 break;

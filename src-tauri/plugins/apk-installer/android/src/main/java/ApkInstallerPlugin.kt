@@ -84,6 +84,9 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
             val args = invoke.parseArgs(PhoneArgs::class.java)
             if (args.action == "ready") {
                 activity.runOnUiThread {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        browser?.evaluateJavascript("window.dispatchEvent(new Event('unitrack-alarms'))", null)
+                    }
                     ready = true
                     deliver()
                 }

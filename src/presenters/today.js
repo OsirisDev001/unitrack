@@ -5,6 +5,7 @@ export function todayPresenter({ view, state, store, calendar, journals, tasks, 
   const { publishedDays, unseenChanges, shownChanges } = calendar;
 
   function render(now = new Date()) {
+    if (state.username && !state.days.some((d) => sameDay(d.date, now))) calendar.rebuildDays();
     const unseen = unseenChanges();
     const changes = unseen.length ? { week: unseen[0][0], list: unseen.flatMap(([, v]) => shownChanges(v)) } : null;
     const days = state.days.map((d) => ({ ...d, lessons: groupAssessments(d.lessons) }));

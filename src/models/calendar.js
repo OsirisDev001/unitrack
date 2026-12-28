@@ -91,6 +91,11 @@ export function calendarModel({ state, api, saveChanges, onChange, onLoading }) 
   const weekChanges = (monday) => shownChanges(state.changes[isoDate(monday)]);
   const unseenChanges = () => Object.entries(state.changes).filter(([, v]) => !v.seen && shownChanges(v).length);
   const publishedDays = (now) => [0, 1, 2, 3, 4, 5].flatMap((k) => weekDays(addDays(mondayOf(now), 7 * k), null, false));
+  function widgetDays(now) {
+    const current = rawWeek(null, mondayOf(now));
+    if (!Array.isArray(current?.days) && !Array.isArray(state.cabinetRaw?.days)) return null;
+    return publishedDays(now);
+  }
   /** Неделя с настоящим расписанием (а не прогнозом). */
   const isRealDate = (iso) => weekLessons(weekDays(mondayOf(parseIsoDate(iso)), null, false)) > 0;
   /** Прошедшие дни (2 недели) с моими парами — самые свежие первыми. */
@@ -127,6 +132,6 @@ export function calendarModel({ state, api, saveChanges, onChange, onLoading }) 
     return kinds;
   }
 
-  return { currentMonday, weekDays, loadWeek, whoKey, rawWeek, publishedAhead, planDays, publishedDays,
+  return { currentMonday, weekDays, loadWeek, whoKey, rawWeek, publishedAhead, planDays, publishedDays, widgetDays,
     weekChanges, unseenChanges, shownChanges, rebuildDays, isRealDate, skipDays, subjectKinds };
 }

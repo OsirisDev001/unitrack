@@ -227,7 +227,10 @@
         <article class="card stack rise hidden" id="phone-card">
           <h2>Уведомления и сеть</h2>
           <label class="phone-option"><span>Таймер пары<small>Включается за 15 минут до начала.</small></span><input type="checkbox" role="switch" id="lesson-live" /></label>
-          <button class="link hidden" id="lesson-live-settings">Настройки Android ›</button>
+          <div class="chips hidden" id="lesson-options">
+            <button class="link" id="lesson-live-settings">Уведомления Android ›</button>
+            <button class="link hidden" id="lesson-alarm-settings">Точный запуск ›</button>
+          </div>
           <label class="phone-option"><span>Новые оценки<small>В уведомлении видны предмет и оценка.</small></span><input type="checkbox" role="switch" id="grade-notify" /></label>
           <label class="phone-option"><span>ГрГУ без VPN<small>ГрГУ увидит твой обычный IP-адрес.</small></span><input type="checkbox" role="switch" id="direct-network" /></label>
         </article>

@@ -43,7 +43,7 @@ export function sessionPresenter({ view, api, state, store, calendar, journals, 
     navigation.show("today");
     if (!state.username) return view.login();
     view.showApp();
-    await Promise.all([loadCache(api, state, calendar, journals), feed.load()]);
+    await Promise.all([loadCache(api, state, calendar, journals), feed.load().catch(() => {})]);
     renderAll();
     view.ready();
     updates.refresh();

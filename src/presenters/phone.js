@@ -42,7 +42,10 @@ export function phonePresenter({ view, phone, settings, save, loggedIn, refresh,
     widgetTimer = setTimeout(async () => {
       if (!loggedIn()) return;
       const now = new Date();
-      const payload = { ...view.palette(), lessons: widgetLessons(days(now), now) };
+      // Пока расписание не прочитано, оставляем Android последнюю сохранённую копию.
+      const published = days(now);
+      if (!published) return;
+      const payload = { ...view.palette(), lessons: widgetLessons(published, now) };
       const json = JSON.stringify(payload);
       if (lastWidget === json) return;
       try {
@@ -67,6 +70,7 @@ export function phonePresenter({ view, phone, settings, save, loggedIn, refresh,
     return phone.send("clear");
   }
 
-  view.onChange(change, () => phone.send("liveSettings").catch((err) => view.error(String(err))));
+  const configure = (action) => () => phone.send(action).catch(() => view.error("Открой настройки UniTrack в Android"));
+  view.onChange(change, configure("liveSettings"), configure("alarmSettings"));
   return { render, clear, setup, updateWidget, resume };
 }

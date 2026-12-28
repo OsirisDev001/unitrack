@@ -71,6 +71,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Check lesson countdown
+        run: |
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/lesson-clock" src-tauri/plugins/apk-installer/android/src/main/java/LessonClock.java tests/LessonClockTest.java
+          java -ea -cp "$RUNNER_TEMP/lesson-clock" by.tomashevich.apkinstaller.LessonClockTest
       - name: android sdk
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

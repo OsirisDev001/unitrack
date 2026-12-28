@@ -64,7 +64,7 @@ const journals = journalModel({
 const phoneSettings = phone.available || !tauri;
 const device = phonePresenter({
   view: phoneView(settingsView.THEMES, phoneSettings, toast), phone, settings: state.settings,
-  save: store.saveSettings, loggedIn: () => !!state.username, refresh, days: calendar.publishedDays,
+  save: store.saveSettings, loggedIn: () => !!state.username, refresh, days: calendar.widgetDays,
 });
 const settings = settingsPresenter({
   view: { ...settingsView, transition }, api, phone, device, store, settings: state.settings,

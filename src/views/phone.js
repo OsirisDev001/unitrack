@@ -3,20 +3,23 @@ import { $ } from "./dom.js";
 export function phoneView(themes, supported, error) {
   const panel = $("#phone-card");
   const live = $("#lesson-live"), liveSettings = $("#lesson-live-settings");
+  const alarms = $("#lesson-alarm-settings");
+  window.addEventListener("unitrack-alarms", () => alarms.classList.remove("hidden"));
   const notify = $("#grade-notify"), direct = $("#direct-network");
   return {
     error,
     show(settings) {
       panel.classList.toggle("hidden", !supported);
       live.checked = !!settings.lessonLive;
-      liveSettings.classList.toggle("hidden", !live.checked);
+      $("#lesson-options").classList.toggle("hidden", !live.checked);
       notify.checked = !!settings.gradeNotify;
       direct.checked = !!settings.directNetwork;
     },
     busy(value) { live.disabled = notify.disabled = direct.disabled = value; },
-    onChange(handler, configure) {
+    onChange(handler, configure, configureAlarms) {
       live.onchange = () => handler("lessonLive", live.checked);
       liveSettings.onclick = configure;
+      alarms.onclick = configureAlarms;
       notify.onchange = () => handler("gradeNotify", notify.checked);
       direct.onchange = () => handler("directNetwork", direct.checked);
     },

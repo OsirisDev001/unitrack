@@ -1,5 +1,6 @@
 export function lifecyclePresenter({ state, active, feed, device, refresh, updater, sync, renderToday, refreshRetakes, refreshRooms, status }) {
   function resume() {
+    if (state.username) renderToday();
     device.resume();
     refreshRetakes();
     refreshRooms();

@@ -1,7 +1,7 @@
 // Логика поверх расписаний: каталог групп, изменения, общие окна, «где препод», пары для задач.
 // Всё чистые функции — их проверяют тесты.
 
-import { sameDay, addDays, isoDate, mondayOf, parseIsoDate, lessonStatus } from "./logic.js";
+import { HALF, BREAK, sameDay, addDays, isoDate, mondayOf, parseIsoDate, lessonStatus } from "./logic.js";
 
 const hhmm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
@@ -326,7 +326,7 @@ export function predictLessonNumbers(lessons, journal) {
 /** Зачёт, экзамен или консультация перед экзаменом. */
 export const isExam = (type) => ["зач", "экз", "конс"].includes(kindOf(type));
 
-const isAssessment = (l) => ["зач", "экз"].includes(kindOf(l.type));
+export const isAssessment = (l) => ["зач", "экз"].includes(kindOf(l.type));
 const examField = (value) => String(value ?? "").trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
 
 function assessmentKey(l) {
@@ -378,6 +378,10 @@ export function widgetLessons(days, now) {
   return days.filter((d) => !d.forecast).flatMap((d) => groupAssessments(d.lessons).filter((l) => !l.forecast).map((l) => ({
     start: new Date(d.date).setMinutes(l.startMin),
     end: new Date(d.date).setMinutes(l.endMin),
+    ...(!isAssessment(l) && l.endMin - l.startMin === 2 * HALF + BREAK ? {
+      breakStart: new Date(d.date).setMinutes(l.startMin + HALF),
+      breakEnd: new Date(d.date).setMinutes(l.startMin + HALF + BREAK),
+    } : {}),
     title: l.title, time: l.start + "–" + l.end, room: l.room || "",
     place: [l.room && "ауд. " + l.room, l.address].filter(Boolean).join(" · ") || l.type,
   }))).filter((l) => l.end > now && l.start < l.end).sort((a,b) => a.start - b.start).slice(0, 60);
