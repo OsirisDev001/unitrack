@@ -97,9 +97,11 @@ public final class LessonLive extends BroadcastReceiver {
                 return null;
             }
             JSONObject next = lessons.optJSONObject(i + 1);
-            LessonClock clock = LessonClock.at(now, start, end,
-                lesson.optLong("breakStart"), lesson.optLong("breakEnd"), lesson.optString("room").trim(),
-                next == null ? 0 : next.optLong("start"), next == null ? "" : next.optString("room").trim());
+            String room = lesson.optString("room").trim();
+            LessonClock clock = now < start
+                ? LessonClock.before(now, start, room, lesson.optLong("previousEnd"), lesson.optString("previousRoom").trim())
+                : LessonClock.during(now, start, end, lesson.optLong("breakStart"), lesson.optLong("breakEnd"),
+                    room, next == null ? 0 : next.optLong("start"), next == null ? "" : next.optString("room").trim());
             schedule(alarms, clock.change, tick);
             return new Snapshot(c, lesson, clock, Build.VERSION.SDK_INT >= 36 && nm.canPostPromotedNotifications());
         }
@@ -135,6 +137,7 @@ public final class LessonLive extends BroadcastReceiver {
             int icon;
             switch (clock.phase) {
                 case BEFORE: icon = R.drawable.lesson_pin; detail = "До начала · " + detail; break;
+                case BETWEEN: icon = R.drawable.lesson_cup; detail = "Следующая пара · " + detail; break;
                 case BREAK: icon = R.drawable.lesson_cup; detail = "Перерыв · " + detail; break;
                 case FINAL:
                     icon = R.drawable.lesson_sand;

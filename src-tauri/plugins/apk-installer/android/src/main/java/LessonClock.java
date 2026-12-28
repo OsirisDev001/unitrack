@@ -5,7 +5,7 @@ import java.util.Locale;
 /** Вычисления по абсолютному времени, в том числе после сна телефона. */
 final class LessonClock {
     static final long MIN = 60_000L, LEAD = 15 * MIN;
-    enum Phase { BEFORE, CLASS, BREAK, FINAL }
+    enum Phase { BEFORE, BETWEEN, CLASS, BREAK, FINAL }
 
     final Phase phase;
     final long target, change;
@@ -18,9 +18,16 @@ final class LessonClock {
         this.room = room;
     }
 
-    static LessonClock at(long now, long start, long end, long pause, long resume,
+    static LessonClock before(long now, long start, String room, long previousEnd, String previousRoom) {
+        if (previousEnd > 0 && previousEnd <= now && start - previousEnd <= LEAD) {
+            String destination = room.equalsIgnoreCase(previousRoom) ? "" : shortRoom(room);
+            return new LessonClock(Phase.BETWEEN, start, start, destination);
+        }
+        return new LessonClock(Phase.BEFORE, start, start, shortRoom(room));
+    }
+
+    static LessonClock during(long now, long start, long end, long pause, long resume,
                           String room, long following, String nextRoom) {
-        if (now < start) return new LessonClock(Phase.BEFORE, start, start, shortRoom(room));
         if (start < pause && pause < resume && resume < end) {
             if (now < pause) return new LessonClock(Phase.CLASS, end, pause, "");
             if (now < resume) return new LessonClock(Phase.BREAK, resume, resume, "");
@@ -37,7 +44,7 @@ final class LessonClock {
     String label(long now) {
         long left = Math.max(0, target - now);
         if (phase == Phase.BEFORE) {
-            return (room.isEmpty() ? "" : room + " · ") + ((left + MIN - 1) / MIN) + " мин";
+            return (room.isEmpty() ? "" : "№" + room + " · ") + ((left + MIN - 1) / MIN) + " мин";
         }
         long s = (left + 999) / 1000;
         String time = s >= 3600

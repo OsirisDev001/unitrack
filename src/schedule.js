@@ -375,7 +375,7 @@ export function sessionWeek(days, now) {
 
 /** Виджет получает только опубликованное личное расписание, без учётных данных. */
 export function widgetLessons(days, now) {
-  return days.filter((d) => !d.forecast).flatMap((d) => groupAssessments(d.lessons).filter((l) => !l.forecast).map((l) => ({
+  const lessons = days.filter((d) => !d.forecast).flatMap((d) => groupAssessments(d.lessons).filter((l) => !l.forecast).map((l) => ({
     start: new Date(d.date).setMinutes(l.startMin),
     end: new Date(d.date).setMinutes(l.endMin),
     ...(!isAssessment(l) && l.endMin - l.startMin === 2 * HALF + BREAK ? {
@@ -384,5 +384,12 @@ export function widgetLessons(days, now) {
     } : {}),
     title: l.title, time: l.start + "–" + l.end, room: l.room || "",
     place: [l.room && "ауд. " + l.room, l.address].filter(Boolean).join(" · ") || l.type,
-  }))).filter((l) => l.end > now && l.start < l.end).sort((a,b) => a.start - b.start).slice(0, 60);
+  }))).filter((l) => l.start < l.end).sort((a, b) => a.start - b.start);
+  // При обновлении на перемене предыдущая пара уже исчезнет из списка.
+  for (let i = 1; i < lessons.length; i++) {
+    const previous = lessons[i - 1];
+    lessons[i].previousEnd = previous.end;
+    lessons[i].previousRoom = previous.room;
+  }
+  return lessons.filter((l) => l.end > now).slice(0, 60);
 }

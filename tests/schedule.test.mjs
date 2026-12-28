@@ -363,3 +363,15 @@ test("офлайн из кеша недели восстанавливаются
   assert.equal(exam.breakStart, undefined);
   assert.equal(exam.breakEnd, undefined);
 });
+
+test("обновление виджета на перемене сохраняет время окончания и аудиторию прошлой пары", () => {
+  const days = week({ "2026-12-23": [
+    L("10:05", "11:30", "Сети", "лек.", "418"),
+    L("11:40", "13:05", "Физика", "лаб.", "305"),
+  ] });
+  const during = widgetLessons(days, new Date(2026, 11, 23, 11, 28));
+  const gap = widgetLessons(days, new Date(2026, 11, 23, 11, 31));
+  assert.deepEqual(gap, [during[1]]);
+  assert.equal(gap[0].previousEnd, during[0].end);
+  assert.equal(gap[0].previousRoom, "418");
+});
